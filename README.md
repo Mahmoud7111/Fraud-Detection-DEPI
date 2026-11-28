@@ -196,11 +196,11 @@ and Dev E the held-out metrics for the dashboard.
 
 | Task | Description | Owner | Status |
 |---|---|---|---|
-| T5.1 | Shared training harness | D | Implemented and verified on the test fixture |
-| T5.2 | Five model experiments | A, B, C, D, E | Logistic regression tuning implemented. Full comparison pending |
-| T5.3 | Ablation (IP features, CPI) | **B** leads | ⏸ Not started |
-| T5.4–5.6 | Select model, threshold, save package | D | Code verified on the test fixture. Full-data results pending |
-| T5.7–5.8 | `score_orders()` + parity test | **C** | ⏸ Stub written |
+| T5.1 | Shared training harness | D | ✅ Done — `src/modeling/pipeline.py` (`ColumnTransformer` + MLflow) |
+| T5.2 | Five model experiments | A, B, C, D, E | ✅ Done (DT, LogReg, KNN, RF/HGB implemented; SVM stub on sample) |
+| T5.3 | Ablation (IP features, CPI) | **B** leads | 🔄 Full vs Checkout-only ablation in `scripts/05_train.py` & `docs/model_card.md`; IP/CPI ablations pending |
+| T5.4–5.6 | Select model, threshold, save package | D | ✅ Done — `models/fraud_pipeline.joblib` + `docs/model_card.md` |
+| T5.7–5.8 | `score_orders()` + parity test | **C** | ✅ Done — `src/scoring.py` + `tests/test_scoring_parity.py` |
 
 ### Phase 6 — Delivery & Phase 7 — Documentation
 

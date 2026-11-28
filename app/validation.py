@@ -21,6 +21,9 @@ The rules mirror the pipeline exactly:
 """
 from __future__ import annotations
 
+import ipaddress
+from typing import cast
+
 import pandas as pd
 
 from src.features import BROWSER_LEVELS, SEX_LEVELS, SOURCE_LEVELS
@@ -54,8 +57,6 @@ def _parse_ip(value) -> bool:
             return False
         if text.count(".") == 3:
             try:
-                import ipaddress
-
                 ipaddress.IPv4Address(text)
                 return True
             except (ipaddress.AddressValueError, ValueError):
@@ -88,8 +89,18 @@ def validate_rows(orders: pd.DataFrame) -> pd.DataFrame:
     def add(index: int, message: str) -> None:
         problems[index] = (problems[index] + "; " + message) if problems[index] else message
 
-    signup = pd.to_datetime(orders.get("signup_time"), utc=True, errors="coerce")
-    purchase = pd.to_datetime(orders.get("purchase_time"), utc=True, errors="coerce")
+    signup_raw = (
+        orders["signup_time"]
+        if "signup_time" in orders
+        else pd.Series([None] * len(orders), index=orders.index)
+    )
+    purchase_raw = (
+        orders["purchase_time"]
+        if "purchase_time" in orders
+        else pd.Series([None] * len(orders), index=orders.index)
+    )
+    signup = cast(pd.Series, pd.to_datetime(signup_raw, format="mixed", utc=True, errors="coerce"))
+    purchase = cast(pd.Series, pd.to_datetime(purchase_raw, format="mixed", utc=True, errors="coerce"))
 
     for index in range(len(orders)):
         if pd.isna(purchase.iloc[index]):
@@ -148,10 +159,10 @@ def summarise_validation(orders: pd.DataFrame) -> dict:
             "header_problems": header_problems,
         }
     problems = validate_rows(orders)
-    bad = int((problems["problems"] != "").sum())
+    bad = len(problems[problems["problems"] != ""])
     return {
         "rows": len(orders),
         "rows_with_problems": bad,
-        "rows_ready_to_score": int(len(orders) - bad),
+        "rows_ready_to_score": len(orders) - bad,
         "header_problems": [],
     }

@@ -4,3 +4,6 @@ search-path = [
     ".",
     "src",
 ]
+project-excludes = [
+    "notebooks/**",
+]

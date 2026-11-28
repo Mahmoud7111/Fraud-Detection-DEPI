@@ -454,7 +454,10 @@ def score_orders(
             good["split"] = "score"
             good = good[MERGED_SCHEMA_COLUMNS]
             if len(hist):
-                combined = pd.concat([hist, good], ignore_index=True)
+                combined = pd.concat(
+                    [hist.dropna(axis=1, how="all"), good.dropna(axis=1, how="all")],
+                    ignore_index=True,
+                ).reindex(columns=MERGED_SCHEMA_COLUMNS)
             else:
                 combined = good
             try:
