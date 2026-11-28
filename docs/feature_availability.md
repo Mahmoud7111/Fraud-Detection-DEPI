@@ -56,3 +56,24 @@ If no: these columns are imputed or dropped in the live app.
 ## Impact on model
 
 If `users_per_device` and `users_per_ip` are excluded from the live app (they can't be computed without a historical DB), the model must be re-evaluated with those features removed to give an honest picture of real-world performance. This is noted in `docs/model_card.md`.
+
+---
+
+## How live scoring actually fills these features (implemented, T5.7)
+
+`src/scoring.py::score_orders()` builds the 19 features from raw order fields
+with the same code as the offline pipeline (`build_features()`), so the matrix
+above is implemented, not just planned:
+
+| feature group | live source | fallback when unavailable |
+|---|---|---|
+| temporal, demographics, dummies | parsed from the uploaded row | error row if the times cannot be parsed |
+| `ip_lookup_ok`, `is_proxy`, `is_hosting`, country | saved C2 table (`data/interim/ip_lookup.csv`) | flags 0 — identical to the 14.2% of offline rows whose lookup failed |
+| `cpi_score`, `cpi_matched` | saved C3 chain (country-name map + CPI table) | NaN / 0 — identical to the offline 15.2% unmatched |
+| `users_per_device`, `users_per_ip` | the app passes `history` (earlier transactions in the merged schema); the expanding window runs over history + batch | batch-only counts: an unseen device/IP counts 1 (its own user), the documented first-sighting value |
+
+The parity test (`tests/test_scoring_parity.py`) proves the online scores
+match the offline pipeline on the same rows; it runs with a trained model
+in-test today and against `models/fraud_pipeline.joblib` once Dev D saves it.
+No live API call happens at scoring time (decision D6 stays open for real
+merchant exports that carry fresher IPs).

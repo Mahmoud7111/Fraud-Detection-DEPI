@@ -76,11 +76,11 @@ class TestScoreOrdersContract:
         self._patch_model([0.3, 0.6, 0.4, 0.8, 0.1])
         result = score_orders(_make_orders())
         # Scores >= 0.5 should be flagged
-        assert result.loc[result["risk_score"] >= 0.5, "review_flag"].all()
-        assert not result.loc[result["risk_score"] < 0.5, "review_flag"].any()
+        assert bool(result["review_flag"][result["risk_score"] >= 0.5].all())
+        assert not bool(result["review_flag"][result["risk_score"] < 0.5].any())
 
     def test_rank_1_has_highest_score(self):
         self._patch_model([0.3, 0.9, 0.5, 0.1, 0.7])
         result = score_orders(_make_orders())
-        top = result.loc[result["rank"] == 1, "risk_score"].iloc[0]
+        top = result["risk_score"][result["rank"] == 1].iloc[0]
         assert top == result["risk_score"].max()
