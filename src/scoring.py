@@ -39,6 +39,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import logging
+from typing import Any
 
 import joblib
 import numpy as np
@@ -61,9 +62,9 @@ from src.features import (
 
 logger = logging.getLogger(__name__)
 
-_pipeline = None
-_threshold = None
-_spec = None
+_pipeline: Any = None
+_threshold: float | None = None
+_spec: dict[str, Any] | None = None
 
 # Output column order (Contract C7).
 OUTPUT_COLUMNS = ["order_ref", "risk_score", "rank", "review_flag", "error"]
@@ -153,7 +154,7 @@ def _to_flag_float(series: pd.Series) -> pd.Series:
     if series.dtype == bool:
         return series.astype("float")
     text = series.astype("string").str.strip().str.lower()
-    return text.map({"true": 1.0, "false": 0.0}).astype("Float64")
+    return pd.Series(text.map({"true": 1.0, "false": 0.0}), index=series.index, dtype="Float64")
 
 
 def _load_lookups():
@@ -162,9 +163,12 @@ def _load_lookups():
     if IP_LOOKUP_CSV.exists():
         table = pd.read_csv(IP_LOOKUP_CSV, low_memory=False)
         if {"ip_int", "lookup_status", "proxy", "hosting"} <= set(table.columns):
-            lookup = table[["ip_int", "lookup_status", "proxy", "hosting"]].copy()
-            lookup["proxy"] = _to_flag_float(lookup["proxy"])
-            lookup["hosting"] = _to_flag_float(lookup["hosting"])
+            keep_cols = ["ip_int", "lookup_status", "proxy", "hosting"]
+            if "country" in table.columns:
+                keep_cols.append("country")
+            lookup = table[keep_cols].copy()
+            lookup["proxy"] = _to_flag_float(pd.Series(lookup["proxy"]))
+            lookup["hosting"] = _to_flag_float(pd.Series(lookup["hosting"]))
     name_map = pd.DataFrame(columns=["geo_country", "cpi_country"])
     cpi = pd.DataFrame(columns=["country", "cpi_score"])
     if COUNTRY_MAP_CSV.exists() and CPI_CSV.exists():
@@ -186,7 +190,7 @@ def _lookup_country_for(lookup: pd.DataFrame, ip_int: pd.Series) -> pd.Series:
     joined = pd.DataFrame({"ip_int": ip_int}).merge(
         table, on="ip_int", how="left", validate="many_to_one"
     )
-    return joined["country"].fillna("").astype("string")
+    return pd.Series(joined["country"].fillna(""), index=ip_int.index, dtype="string")
 
 
 def _enrich_rows(
@@ -204,13 +208,37 @@ def _enrich_rows(
     frame = pd.DataFrame(index=range(len(rows)))
     problems: list[str] = [""] * len(rows)
 
-    frame["user_id"] = pd.to_numeric(rows.get("user_id"), errors="coerce")
-    frame["purchase_value"] = pd.to_numeric(rows.get("purchase_value"), errors="coerce")
-    frame["age"] = pd.to_numeric(rows.get("age"), errors="coerce").clip(lower=18, upper=100)
-    frame["device_id"] = rows.get("device_id") if "device_id" in rows else pd.NA
+    frame["user_id"] = pd.to_numeric(
+        rows["user_id"] if "user_id" in rows.columns else pd.Series(np.nan, index=rows.index),
+        errors="coerce",
+    )
+    frame["purchase_value"] = pd.to_numeric(
+        rows["purchase_value"] if "purchase_value" in rows.columns else pd.Series(np.nan, index=rows.index),
+        errors="coerce",
+    )
+    age_series = pd.to_numeric(
+        rows["age"] if "age" in rows.columns else pd.Series(np.nan, index=rows.index),
+        errors="coerce",
+    )
+    frame["age"] = pd.Series(age_series, index=rows.index).clip(lower=18, upper=100)
+    frame["device_id"] = rows["device_id"] if "device_id" in rows.columns else pd.NA
 
-    signup = pd.to_datetime(rows.get("signup_time"), utc=True, errors="coerce")
-    purchase = pd.to_datetime(rows.get("purchase_time"), utc=True, errors="coerce")
+    signup = pd.Series(
+        pd.to_datetime(
+            rows["signup_time"] if "signup_time" in rows.columns else pd.Series(pd.NaT, index=rows.index),
+            utc=True,
+            errors="coerce",
+        ),
+        index=rows.index,
+    )
+    purchase = pd.Series(
+        pd.to_datetime(
+            rows["purchase_time"] if "purchase_time" in rows.columns else pd.Series(pd.NaT, index=rows.index),
+            utc=True,
+            errors="coerce",
+        ),
+        index=rows.index,
+    )
     frame["signup_time"] = signup
     frame["purchase_time"] = purchase
 
@@ -272,7 +300,7 @@ def _enrich_rows(
         frame["hosting"] = np.full(len(frame), np.nan)
 
     # Country → CPI (the C3 chain). Unmatched stays NaN / 0, like offline.
-    frame["ip_lookup_country"] = _lookup_country_for(lookup, frame["ip_int"]).to_numpy()
+    frame["ip_lookup_country"] = _lookup_country_for(lookup, pd.Series(frame["ip_int"])).to_numpy()
     placeholders = [c for c in ("cpi_score", "cpi_matched") if c in frame.columns]
     left = frame.drop(columns=placeholders)
     frame["cpi_score"] = np.nan
@@ -310,7 +338,7 @@ def _prepare_history(history: pd.DataFrame | None) -> pd.DataFrame:
     frame["signup_time"] = pd.to_datetime(frame["signup_time"], utc=True, errors="coerce")
     for column in ("proxy", "hosting"):
         if column in frame:
-            frame[column] = _to_flag_float(frame[column])
+            frame[column] = _to_flag_float(pd.Series(frame[column]))
     for column in ("ip_lookup_ok", "cpi_matched"):
         if column in frame:
             values = frame[column]
@@ -369,6 +397,7 @@ def score_orders(
         review_flag=False, and an error message — it is never dropped.
     """
     _load_model()
+    assert _pipeline is not None and _threshold is not None
     feature_cols = _feature_columns()
 
     if ip_lookup is not None or country_map is not None or cpi is not None:
@@ -389,10 +418,13 @@ def score_orders(
     problems = [""] * n
 
     fast_mask = np.zeros(n, dtype=bool)   # rows that already carry the features
-    for position in range(n):
-        row = orders.iloc[position]
-        if all(column in orders.columns and pd.notna(row[column]) for column in feature_cols):
-            fast_mask[position] = True
+    has_all_feature_cols = all(column in orders.columns for column in feature_cols)
+    if has_all_feature_cols:
+        for position in range(n):
+            row = orders.iloc[position]
+            # cpi_score is legitimately NaN for ~15% of rows; the pipeline imputes/handles it.
+            if all(column == "cpi_score" or pd.notna(row[column]) for column in feature_cols):
+                fast_mask[position] = True
 
     # ── fast path: one predict per row, in row order ──────────────────────────
     for position in np.flatnonzero(fast_mask):

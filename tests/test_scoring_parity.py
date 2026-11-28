@@ -150,10 +150,11 @@ class TestRawFeatureDerivation:
         lookup, name_map, cpi = _tiny_lookups()
         result = score_orders(orders, ip_lookup=lookup, country_map=name_map, cpi=cpi)
         assert len(result) == 3  # never dropped
-        assert result.loc[1, "error"] != "" and "browser" in result.loc[1, "error"]
-        assert pd.isna(result.loc[1, "risk_score"])
-        assert not result.loc[1, "review_flag"]
-        assert (result.loc[[0, 2], "error"] == "").all()
+        err1 = str(result["error"].iloc[1])
+        assert err1 != "" and "browser" in err1
+        assert pd.isna(result["risk_score"].iloc[1])
+        assert not bool(result["review_flag"].iloc[1])
+        assert bool((result["error"].iloc[[0, 2]] == "").all())
 
 
 class TestErrorRows:
@@ -164,9 +165,9 @@ class TestErrorRows:
         lookup, name_map, cpi = _tiny_lookups()
         result = score_orders(orders, ip_lookup=lookup, country_map=name_map, cpi=cpi)
         assert len(result) == 3
-        assert "purchase_time" in result.loc[1, "error"]
-        assert pd.isna(result.loc[1, "risk_score"]) and not result.loc[1, "review_flag"]
-        assert (result["rank"].dropna() >= 1).all()
+        assert "purchase_time" in str(result["error"].iloc[1])
+        assert pd.isna(result["risk_score"].iloc[1]) and not bool(result["review_flag"].iloc[1])
+        assert bool((result["rank"].dropna() >= 1).all())
 
     def test_purchase_before_signup_is_reported(self):
         _patch()
@@ -174,7 +175,7 @@ class TestErrorRows:
         orders.loc[0, "signup_time"] = "2015-03-01 20:00:00"  # after the purchase
         lookup, name_map, cpi = _tiny_lookups()
         result = score_orders(orders, ip_lookup=lookup, country_map=name_map, cpi=cpi)
-        assert "before signup_time" in result.loc[0, "error"]
+        assert "before signup_time" in str(result["error"].iloc[0])
 
 
 class TestHistoryCounts:
@@ -227,8 +228,8 @@ class TestParityWithRealPipeline:
             ip_int = 16777216 + (i % 7) * 1000
             # proxy/hosting belong to the ADDRESS, not the row (Contract C2),
             # otherwise the deduplicated lookup cannot reproduce them.
-            is_proxy = bool((i % 7) % 5 == 0)
-            is_hosting = bool((i % 7) % 3 == 0)
+            is_proxy = (i % 7) % 5 == 0
+            is_hosting = (i % 7) % 3 == 0
             rows.append({
                 "transaction_id": i,
                 "order_ref":      f"SYN-{i:04d}",
@@ -306,7 +307,7 @@ class TestParityWithRealPipeline:
                               country_map=name_map, cpi=cpi)
         online_scores = result["risk_score"].to_numpy(dtype=float)
         assert not np.isnan(online_scores).any(), "every scored row must get a score"
-        assert (result["error"] == "").all(), result.loc[result["error"] != "", "error"].tolist()
+        assert bool((result["error"] == "").all()), pd.Series(result["error"][result["error"] != ""]).tolist()
         assert np.allclose(online_scores, offline_scores, atol=1e-12), (
             "parity broken: score_orders() disagrees with the offline pipeline"
         )
@@ -333,15 +334,25 @@ class TestParityWithSavedModel:
         sc._pipeline = None  # pyright: ignore[reportPrivateUsage] - force a fresh load
         sc._load_model()
         feature_cols = sc._feature_columns()
+        if not set(feature_cols).issubset(features.columns):
+            pytest.skip("Saved model uses checkout-only inputs; rerun 05_train.py in full mode")
 
         test_rows = features[features["split"] == "test"]
         offline_scores = pipeline.predict_proba(
             test_rows[feature_cols].astype(float)
         )[:, 1]
 
-        history = merged[merged["transaction_id"].isin(
-            features.loc[features["split"] != "test", "transaction_id"])]
-        batch = merged[merged["transaction_id"].isin(test_rows["transaction_id"])].head(50)
+        # Align batch to the first 50 test rows in chronological (features.csv) order
+        # so history (split != 'test') precedes them and row order matches offline_scores.
+        first_50_ids = pd.Series(test_rows["transaction_id"]).head(50).tolist()
+        hist_ids = pd.Series(features["transaction_id"][features["split"] != "test"]).tolist()
+        history = merged[merged["transaction_id"].isin(hist_ids)]
+        batch = (
+            merged[merged["transaction_id"].isin(first_50_ids)]
+            .set_index("transaction_id")
+            .loc[first_50_ids]
+            .reset_index()
+        )
 
         result = score_orders(batch, history=history)
         online = result["risk_score"].to_numpy(dtype=float)
