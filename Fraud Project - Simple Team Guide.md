@@ -3,6 +3,8 @@
 The detailed reference is `Fraud Screening Project — Plan and Team Split.md`. This file is the short version.
 
 > **Note:** Dev A bootstrapped the full project skeleton, data pipeline, and test suite to unblock the team. All pipeline data is ready. Each teammate picks up their remaining tasks below.
+>
+> **Progress snapshot (2026-11-28):** statuses reflect deliverables verified in this working tree. Team/instructor approvals, email sends, PR merges, and task-board updates are not inferred.
 
 ## The project in 5 lines
 
@@ -29,7 +31,7 @@ Raw data ─► IP country lookup (A ✅) ─┐
 | `data/interim/cpi.csv` + `country_name_map.csv` | ✅ Ready (182 countries, 94.7% matched) | — |
 | `data/processed/transactions_merged.csv` | ✅ Ready (151,112 rows) | D, E |
 | `data/processed/features.csv` | ✅ Ready (151,112 rows × 19 features) | D |
-| `models/` + `score_orders()` | ⏸ After gate G1 | E (the app) |
+| `models/` + `score_orders()` | ✅ Ready (model package, scoring, and parity tests) | E (app integration) |
 
 ---
 
@@ -45,75 +47,76 @@ Raw data ─► IP country lookup (A ✅) ─┐
 - ✅ T2.4–T2.6 — CPI scrape + country map + data sources doc
 - ✅ T3.1–T3.5 — Cleaned, merged, rebuilt dataset (0 rows dropped), cleaning log
 - ✅ T4.2–T4.4 — 19 point-in-time features, chronological split, `features.csv`
-- ✅ T4.8 — `src/evaluation.py` and 61/61 tests passing
+- ✅ T4.8 — `src/evaluation.py`; 82/82 tests pass
+- ✅ T4.1 — EDA notebook fully executed and reviewed (17/17 code cells, no errors)
+- ✅ T5.2 — Decision Tree experiment implemented and compared
 
-**Still to do (A only):**
-- ✅ T4.1 — EDA notebook: `notebooks/04_eda_A.ipynb` (completed with anomaly & cohort diagnostics)
-- ⏸ T5.2 — Decision tree experiment (after gate G1)
+**Remaining shared follow-up:** T1.3 still needs the five developers' contract sign-offs. No Dev A-owned Stage A implementation task is currently identified as incomplete.
 
 ---
 
 ### Dev B — Country data, dashboard review + ablation lead
 
-**Your tasks (you can start now):**
-- ⏸ T2.3 — Compare static `IpAddress_to_Country.csv` vs ip-api results on a sample; write up match rate in `docs/data_sources.md`
-- ⏸ T4.6 — Check every number in Dev E's dashboard against a pandas calculation on `transactions_merged.csv`
-- ⏸ T5.2 — KNN experiment (after gate G1)
-- ⏸ T5.3 — Lead **both** ablation studies: model with vs without IP features AND with vs without CPI (results settle decision D5)
+**Status:**
+- ✅ T2.3 — Static-vs-API comparison and match rates are documented in `docs/data_sources.md`
+- ⛔ T4.6 — Blocked until Dev E creates the dashboard; `dashboard/` currently contains only `.gitkeep`
+- ✅ T5.2 — KNN experiment implemented and compared
+- ✅ T5.3 — Full/checkout-only and dedicated IP/CPI ablations completed; D5 is resolved
 
-_Files:_ `docs/data_sources.md` (T2.3) → review comments on E's PR (T4.6) → `src/modeling/experiments/knn.py` (T5.2).
+_Files:_ `docs/data_sources.md` (T2.3), review comments on E's future dashboard PR (T4.6), `src/modeling/experiments/knn.py` (T5.2), and `scripts/06_ablation.py` (T5.3).
 _Gets from:_ Dev A's `ip_lookup.csv` and `features.csv` — already ready.
-_Done when:_ static IP comparison written, dashboard verified, KNN + ablation results in MLflow.
+_Remaining:_ T4.6 dashboard-number review after a dashboard exists.
 
 ---
 
 ### Dev C — Scoring, RF/GBM experiment + app validation
 
-**Your tasks:**
-- ⏸ T1.5 — Finish the merchant-feasibility matrix (`docs/feature_availability.md`) with Dev E
-- ⏸ T5.2 — Random forest or gradient boosting experiment (after gate G1)
-- ⏸ T5.7 — Implement `score_orders()` in `src/scoring.py` once model is saved (stub already written by Dev A)
-- ⏸ T5.8 — Parity test: `score_orders()` on held-out rows must match the offline pipeline scores
-- ⏸ T6.3 — App input validation module (the `app/` backend validation helper, works with Dev E's interface)
-- ⏸ T6.5 — Sample batch CSV for the demo
+**Status:**
+- 🟡 T1.5 — Matrix and Stage A decisions are documented; final confirmation from C + E is still needed
+- ✅ T5.2 — Random Forest / Gradient Boosting experiments implemented and compared
+- ✅ T5.7 — `score_orders()` implemented in `src/scoring.py`
+- ✅ T5.8 — Held-out scoring parity tests pass
+- ✅ T6.3 (validation) — App input-validation helper and tests are complete; the UI is Dev E's remaining work
+- ✅ T6.5 — Sample batch CSV is ready
 
 _Files:_ `docs/feature_availability.md`, `src/modeling/experiments/rf_or_gbm.py`, `src/scoring.py`, `tests/test_scoring.py`, `app/` (validation parts).
 _Gets from:_ Dev A's `features.csv` + D's saved model (`models/`).
-_Done when:_ experiment in MLflow + `score_orders()` passes parity test + app validates input correctly.
+_Remaining:_ confirm the T1.5 matrix with E. App UI work remains with Dev E.
 
 ---
 
 ### Dev D — Evaluation plan + training harness + model selection + instructor comms
 
-**Your tasks (start with T1.4 and T4.7 now, rest after gate G1):**
-- ⏸ T1.4 — Send instructor questions (section 12 of master plan) with the real data profile; record answers in `docs/instructor_answers.md`
-- ⏸ T4.7 — Fill in `docs/evaluation_plan.md` (template already written)
-- ⏸ T5.1 — Build shared training harness in `src/modeling/pipeline.py` (stub exists)
-- ⏸ T5.2 — Logistic regression tuning experiment
-- ⏸ T5.4–T5.6 — Select model, choose threshold on validation data, save `models/`
-- ⏸ T6.2 — Agree deployment scope with instructor
-- ⏸ T7.1 — Final README update
+**Status:**
+- 🟡 T1.4 — Instructor questions and profile are drafted in `docs/instructor_answers.md`; not sent and no answers recorded
+- 🟡 T4.7 — Evaluation plan is written and reconciled with the selected model; formal Gate G1 agreement is not recorded
+- ✅ T5.1 — Shared training harness and MLflow logging are implemented
+- ✅ T5.2 — Logistic Regression experiment implemented and compared
+- ✅ T5.4–T5.6 — Model and validation threshold selected; test evaluation completed; package saved
+- ⏸ T6.2 — Deployment scope awaits instructor input
+- ⏸ T7.1 — README needs final status/results update
+- ⏸ T7.4 — Final submission checklist remains open
 
-_Note:_ `src/evaluation.py` and its 8 tests are already done ✅. The pipeline stub is at `src/modeling/pipeline.py`.
+_Note:_ `src/evaluation.py` and its 8 focused tests are done ✅; the full suite has 82 passing tests.
 _Gets from:_ Dev A's `features.csv` (already ready).
-_Done when:_ all five model families in one MLflow comparison, threshold chosen on validation data only.
+_Remaining:_ send the instructor questions, settle deployment scope, and complete final documentation/checklist. The SVM starter experiment is still incomplete.
 
 ---
 
 ### Dev E — Dashboard and app (interface + deploy)
 
-**Your tasks (you can start now):**
-- ⏸ T4.5 — Historical dashboard from `data/processed/transactions_merged.csv` (always counts beside rates)
-- ⏸ T1.5 — Merchant-feasibility matrix together with Dev C
-- ⏸ T6.1 — Add model results to dashboard (after T5.5)
-- ⏸ T6.3 — Build the app interface: order form + CSV upload + preview + results table + download (use `risk_score = 0.5` dummy scorer first, plug in real `score_orders()` from C later)
-- ⏸ T6.4 — Deploy app and dashboard; test the public link from another device
-- ⏸ T5.2 — SVM experiment on a documented sample (after gate G1)
-- ⏸ T7.3 — Slides and demo script
+**Status:**
+- ⏸ T4.5 — Historical dashboard not started; `dashboard/` contains only `.gitkeep`
+- 🟡 T1.5 — Matrix is documented; final confirmation with C remains
+- ⏸ T6.1 — Dashboard model metrics depend on T4.5 and are not started
+- ⏸ T6.3 (UI) — Order form, CSV upload, preview, and results interface not started
+- ⏸ T6.4 — App/dashboard deployment and external-device check not started
+- 🟡 T5.2 — SVM has a starter sample candidate; the experiment/sweep remains incomplete
+- ⏸ T7.3 — Slides and demo script not started
 
 _Files:_ `dashboard/`, `app/`.
 _Gets from:_ Dev A's `transactions_merged.csv` (already ready).
-_Done when:_ a stranger opens the public link and uses the sample batch without help.
+_Remaining:_ dashboard, app UI, deployment, SVM experiment, and presentation deliverables.
 
 ---
 
@@ -134,7 +137,8 @@ _Done when:_ a stranger opens the public link and uses the sample batch without 
 ```
 notebooks/
   01_profile_A.ipynb    ← Dev A: data profiling ✅ (has output)
-  04_eda_A.ipynb        ← Dev A: EDA charts ⏸ (to do)
+  04_eda_A.ipynb        ← Dev A: EDA charts ✅ (17/17 code cells executed)
+  05_results_charts.ipynb ← Presentation-chart draft (not a substitute for the dashboard)
 ```
 
 **Rule:** notebooks are for **exploration and charts only** — one owner, never shared.
@@ -157,6 +161,8 @@ Naming: `NN_topic_<initial>.ipynb` → e.g. `04_eda_A.ipynb`, `05_model_B.ipynb`
 ## Open decisions
 
 - D2: Is the website acceptable as the deployed app? (ask the instructor — T1.4)
-- D7: When is Course 9 modeling taught? (gate G1): ______
+- D7: When was Course 9 modeling taught? Record the date; modeling has proceeded, but the schedule is not recorded here.
 - D3: Website stack (decide at start of Stage B)
-- D5: Do IP and CPI features improve the model? (decided by T5.3 ablation)
+- D5: ✅ Resolved by T5.3 — keep IP/CPI (small positive lift); point-in-time counts carry most of the signal.
+- D6: ✅ Resolved for Stage A — scoring uses saved lookup/CPI tables; no live API request.
+- D8: ✅ Resolved — threshold 0.511358 selected by maximum validation F1.

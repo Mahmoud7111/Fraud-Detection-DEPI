@@ -2,6 +2,8 @@
 
 _DEPI Data Science final project. Working draft for the five developers. This file replaces the earlier `DEPI_Fraud_Project_Plan.md`, which assumed PostgreSQL in the data pipeline. It is built from the revised execution plan and the website proposal._
 
+> **Progress snapshot (2026-11-28):** statuses reflect deliverables verified in this working tree. Human approvals, instructor communications, PR merges, and task-board updates are not inferred.
+
 ---
 
 ## 1. Where we are
@@ -36,10 +38,10 @@ _DEPI Data Science final project. Working draft for the five developers. This fi
 |D2|Is the website (with accounts) acceptable as the deployed application, and is a simpler app enough?|**Open.** Ask the instructor|Phase 1 (T1.4)|
 |D3|Website stack|**Open.** Suggested default: FastAPI backend + React frontend + SQLAlchemy (SQLite in development, PostgreSQL when deployed). Alternatives: Streamlit (no real accounts), MongoDB instead of SQL|Start of Stage B (W1)|
 |D4|Train/test split|**Decided:** chronological 70/15/15 (see `docs/split_strategy.md`)|Done — 2026-11-17|
-|D5|Do IP and CPI features go into the final model?|**Open.** Decided by comparing runs with and without them (T5.3). The data sources stay in the project either way|Phase 5|
-|D6|Live IP lookup when scoring new orders|**Open.** Depends on whether real merchant exports contain an IP column (T1.5)|Phase 4|
+|D5|Do IP and CPI features go into the final model?|**Resolved by T5.3:** retain IP and CPI; ablations show a small positive lift, with point-in-time counts carrying most of the signal|Done|
+|D6|Live IP lookup when scoring new orders|**Resolved for Stage A:** scoring uses saved lookup/CPI data; no live API request is made at scoring time|Done|
 |D7|Modeling gate date (when Course 9 is taught)|**Open.** Fill in: ____|As soon as the schedule is known|
-|D8|Review threshold and target precision|**Open.** Proposed: precision ≥ 0.50 at highest recall, else max F1|Gate G1 / T5.4|
+|D8|Review threshold and target precision|**Resolved:** threshold 0.511358 selected by maximum validation F1; the proposed precision ≥ 0.50 target was not met|T5.4|
 
 ---
 
@@ -159,9 +161,9 @@ The exact rule for turning the float `ip_address` into `ip_int` is written in `s
 |---|---|---|---|---|---|
 |T1.1|Repo, structure, `environment.yml`, protected `main`, CI, PR template, CODEOWNERS|**A**|✅ Done|—|Working repo|
 |T1.2|Profile the primary data with real numbers|**A**|✅ Done — 151,112 rows, 9.36% fraud, 143,510 unique IPs|T1.1|`notebooks/01_profile_A.ipynb`|
-|T1.3|Write and sign `docs/contracts.md`|All, driven by A|⏸ Written — needs team sign-off|T1.1|Signed contracts|
-|T1.4|Send the instructor questions with the real profile; record answers|**D**|⏸ Not sent yet|T1.2|`docs/instructor_answers.md`|
-|T1.5|Merchant-feasibility matrix|C and E|⏸ Template written — needs team input|T1.2|`docs/feature_availability.md`|
+|T1.3|Write and sign `docs/contracts.md`|All, driven by A|🟡 Contract documented; five developer sign-offs still pending|T1.1|Signed contracts|
+|T1.4|Send the instructor questions with the real profile; record answers|**D**|🟡 Questions/profile drafted in `docs/instructor_answers.md`; not sent and no answers recorded|T1.2|`docs/instructor_answers.md`|
+|T1.5|Merchant-feasibility matrix|C and E|🟡 Matrix and Stage A decisions documented; final C/E confirmation pending|T1.2|`docs/feature_availability.md`|
 |T1.6|Shared utilities: `load_raw()`, the IP conversion function, `config.py`|**A**|✅ Done|T1.1|`src/common/`, `src/config.py`|
 
 ### Phase 2 — Collection (weeks 2–3)
@@ -170,7 +172,7 @@ The exact rule for turning the float `ip_address` into `ip_int` is written in `s
 |---|---|---|---|---|---|
 |T2.1|Validate IPs, dedupe, write the list of unique valid IPs|**A**|✅ Done — 143,510 unique IPs|T1.2, T1.6|`data/interim/unique_ips.csv`|
 |T2.2|Resumable IP collector: batches of 100, at most 15 batch requests per minute, each completed batch saved, failures logged|**A**|✅ Done — 122,975/143,510 unique IPs resolved (85.7%); 129,651 rows with country (85.8%); 736 proxy, 13,207 hosting IPs|T2.1|`src/collect/ip_lookup.py`, `ip_lookup.csv` (C2)|
-|T2.3|If the static IP-country file exists, compare it with the API on a sample and report the match rate|**B**|⏸ Not started|T2.2 (partial results are enough)|Section in `docs/data_sources.md`|
+|T2.3|If the static IP-country file exists, compare it with the API on a sample and report the match rate|**B**|✅ Done — sample: 81.18% exact / 89.21% normalized; resolved set: 81.75% exact / 89.61% normalized|T2.2 (partial results are enough)|Section in `docs/data_sources.md`|
 |T2.4|Scrape the Wikipedia CPI table, keep the raw HTML, choose the year nearest the purchase dates|**A**|✅ Done — 182 countries, year 2026|T1.1|`cpi.csv` (C3)|
 |T2.5|Country-name map and match-rate report|**A**|✅ Done — 94.7% coverage (126/133)|T2.4, and the first batches of T2.2|`country_name_map.csv`|
 |T2.6|Source notes: where each source came from, dates, limits, failures|**A**|✅ Done — both IP and CPI sections filled|T2.2, T2.4|`docs/data_sources.md`|
@@ -183,56 +185,56 @@ The exact rule for turning the float `ip_address` into `ip_int` is written in `s
 |T3.2|Join IP results (row count checked before and after)|**A**|✅ Done — 85.8% success (129,651 / 151,112 matched)|T3.1, T2.2|`src/prep/merge.py`|
 |T3.3|Join CPI through the map; report match rates|**A**|✅ Done — 84.8% matched (128,107 / 151,112)|T3.2, T2.5|`transactions_merged.csv` (C4)|
 |T3.4|Cleaning log: every decision, reason, rows affected|**A**|✅ Done — 7 entries in `docs/cleaning_log.md`|T3.1–T3.3|`docs/cleaning_log.md`|
-|T3.5|One-command rebuild script and data tests using the fixture|**A**|✅ Done — 61/61 tests passing|T3.3|`scripts/03_build_dataset.py`, `tests/test_data.py`|
+|T3.5|One-command rebuild script and data tests using the fixture|**A**|✅ Done — full suite now 82/82 passing|T3.3|`scripts/03_build_dataset.py`, `tests/test_data.py`|
 
 ### Phase 4 — Exploration, features, dashboard draft (weeks 5–7)
 
 |ID|Task|Owner|Status|Depends on|Output|
 |---|---|---|---|---|---|
-|T4.1|EDA: class balance, signup-to-purchase gap, burst anomaly cohort investigation, geo temporal review, hour, browser, source, country, **always with counts beside rates**|**A**|✅ Done — completed and audited with cohort diagnostics|T3.3|`notebooks/04_eda_A.ipynb`|
+|T4.1|EDA: class balance, signup-to-purchase gap, burst anomaly cohort investigation, geo temporal review, hour, browser, source, country, **always with counts beside rates**|**A**|✅ Done — final review/execution complete; 17/17 code cells run without errors|T3.3|`notebooks/04_eda_A.ipynb`|
 |T4.2|Feature definitions (point-in-time) and `src/features.py`|**A**|✅ Done — 19 features (temporal, demographic, IP, CPI, device/IP counts)|T1.5, T3.3, T4.1|`docs/features.md`, `src/features.py`|
 |T4.3|Split strategy memo (chronological if supported) and the saved split|**A**|✅ Done — chronological 70/15/15; fraud rate shift documented|T4.1|`docs/split_strategy.md`|
-|T4.4|Build `features.csv` and its tests|**A**|✅ Done — 151,112 rows × 19 point-in-time features, 61/61 tests passing|T4.2, T4.3|`features.csv` (C5)|
-|T4.5|Historical dashboard draft, labelled "historical analysis"|E|⏸ Not started|T3.3, T4.1|`dashboard/`|
-|T4.6|Check every dashboard number against a pandas calculation|B|⏸ Not started|T4.5|Review comments / PR|
-|T4.7|Evaluation plan: metrics, top-k definition, how the threshold will be chosen|D|🟡 Draft — proposed target; confirm at G1|T4.3|`docs/evaluation_plan.md`|
+|T4.4|Build `features.csv` and its tests|**A**|✅ Done — 151,112 rows × 19 point-in-time features; full suite 82/82 passing|T4.2, T4.3|`features.csv` (C5)|
+|T4.5|Historical dashboard draft, labelled "historical analysis"|E|⏸ Not started — `dashboard/` contains only `.gitkeep`|T3.3, T4.1|`dashboard/`|
+|T4.6|Check every dashboard number against a pandas calculation|B|⛔ Blocked until T4.5 dashboard exists|T4.5|Review comments / PR|
+|T4.7|Evaluation plan: metrics, top-k definition, how the threshold will be chosen|D|🟡 Written and reconciled with model/results; formal Gate G1 agreement is not recorded|T4.3|`docs/evaluation_plan.md`|
 |T4.8|`src/evaluation.py` and tests on dummy scores|**A**|✅ Done — 8 evaluation tests passing|T4.7|C8|
 
 ### Modeling gate — G1
 
-Do not start phase 5 until **all** of these are true: Course 9 modeling sessions are done, `features.csv` and the split are saved and tested, the evaluation plan is agreed, and nobody has uncommitted work on the contracts.
+Phase 5 modeling has proceeded. The workspace contains the required features, split, evaluation plan, and model artifacts, but this plan does not record formal team sign-off on Gate G1 or the contracts (T1.3); do not claim those approvals without evidence.
 
 ### Phase 5 — Modeling (weeks 7–10, moves with the course)
 
 |ID|Task|Owner|Status|Depends on|Output|
 |---|---|---|---|---|---|
-|T5.1|Shared harness: preprocessing pipeline (fitted on train only), one `run_experiment()` function that trains, evaluates with `evaluate()`, and logs to MLflow. Baselines: majority class and logistic regression|D|⏸ Stub written|G1, T4.4, T4.8|`src/modeling/pipeline.py`|
-|T5.2|One model family each: **A** decision tree, **B** KNN, **C** random forest or gradient boosting, **D** logistic regression tuning, **E** SVM on a documented sample|A, B, C, D, E|⏸ Not started|T5.1|`src/modeling/experiments/<model>.py`, MLflow runs|
-|T5.3|Ablation: same model with and without IP features AND with and without CPI|**B** leads (A assists)|⏸ Not started|T5.2|Results table (settles D5)|
-|T5.4|Select model; choose the threshold on **validation** data|D with team|⏸ Not started|T5.2, T5.3|Decision recorded in `docs/model_card.md`|
-|T5.5|One evaluation on the **test** set, plus limitations|D|⏸ Not started|T5.4|`docs/model_card.md`|
-|T5.6|Save the model package|D|⏸ Not started|T5.4|`models/` (C6)|
-|T5.7|`score_orders()` that builds features from raw order fields and applies the pipeline and threshold|**C** (D reviews)|⏸ Stub written|T5.6, T4.2|`src/scoring.py` (C7)|
-|T5.8|Parity test: scoring held-out rows through `score_orders()` gives the same scores as the offline pipeline|**C**|⏸ Stub written|T5.7|`tests/test_scoring.py`|
+|T5.1|Shared harness: preprocessing pipeline (fitted on train only), one `run_experiment()` function that trains, evaluates with `evaluate()`, and logs to MLflow. Baselines: majority class and logistic regression|D|✅ Done — shared harness implemented|G1, T4.4, T4.8|`src/modeling/pipeline.py`|
+|T5.2|One model family each: **A** decision tree, **B** KNN, **C** random forest or gradient boosting, **D** logistic regression tuning, **E** SVM on a documented sample|A, B, C, D, E|🟡 Partial — DT, KNN, RF/GBM, and Logistic Regression implemented/compared; SVM remains a starter candidate|T5.1|`src/modeling/experiments/<model>.py`, MLflow runs|
+|T5.3|Ablation: same model with and without IP features AND with and without CPI|**B** leads (A assists)|✅ Done — full/checkout-only and dedicated IP/CPI ablations documented; D5 resolved|T5.2|Results table (settles D5)|
+|T5.4|Select model; choose the threshold on **validation** data|D with team|✅ Done — selected model and threshold recorded in model card|T5.2, T5.3|Decision recorded in `docs/model_card.md`|
+|T5.5|One evaluation on the **test** set, plus limitations|D|✅ Done — held-out results and limitations documented|T5.4|`docs/model_card.md`|
+|T5.6|Save the model package|D|✅ Done — pipeline, input specification, and threshold saved|T5.4|`models/` (C6)|
+|T5.7|`score_orders()` that builds features from raw order fields and applies the pipeline and threshold|**C** (D reviews)|✅ Done — scoring implementation is in place|T5.6, T4.2|`src/scoring.py` (C7)|
+|T5.8|Parity test: scoring held-out rows through `score_orders()` gives the same scores as the offline pipeline|**C**|✅ Done — parity tests are in place and pass|T5.7|`tests/test_scoring.py`|
 
 ### Phase 6 — Delivery (weeks 11–14)
 
-|ID|Task|Owner|Depends on|Output|
-|---|---|---|---|---|
-|T6.1|Final dashboard: add model results, flagged and missed examples from the test set|E|T5.5, T4.6|`dashboard/`|
-|T6.2|Agree the deployment scope with the instructor|D|T1.4|Updated `instructor_answers.md`|
-|T6.3|App v1, no accounts: manual entry form and CSV upload → preview → score → download. Input validation in `app/` helper module|E (interface), A (validation)|T5.7, T6.2|`app/`|
-|T6.4|Deploy app and dashboard; test from a different device|E and A|T6.3|Public link|
-|T6.5|Sample batch file for the demo|C|T5.7|`app/sample_batch.csv`|
+|ID|Task|Owner|Status|Depends on|Output|
+|---|---|---|---|---|---|
+|T6.1|Final dashboard: add model results, flagged and missed examples from the test set|E|⏸ Not started — dashboard does not exist|T5.5, T4.6|`dashboard/`|
+|T6.2|Agree the deployment scope with the instructor|D|⏸ Pending instructor input; questions are drafted but not sent|T1.4|Updated `instructor_answers.md`|
+|T6.3|App v1, no accounts: manual entry form and CSV upload → preview → score → download. Input validation in `app/` helper module|E (interface), A (validation)|🟡 Partial — validation helper is done; UI is not started|T5.7, T6.2|`app/`|
+|T6.4|Deploy app and dashboard; test from a different device|E and A|⏸ Not started|T6.3|Public link|
+|T6.5|Sample batch file for the demo|C|✅ Done — sample batch file is present|T5.7|`app/sample_batch.csv`|
 
 ### Phase 7 — Documentation (weeks 14–16)
 
-|ID|Task|Owner|Depends on|
-|---|---|---|---|
-|T7.1|README: objective, sources, environment, run order, results, limitations|D|T6.4|
-|T7.2|Stakeholder report, one CRISP-DM section per owner of that phase|All|T6.4|
-|T7.3|Slides and demo script (follow one merchant decision from start to end)|E|T7.2|
-|T7.4|Final checklist (section 7 of the earlier plan, repeated below)|D|T7.1–T7.3|
+|ID|Task|Owner|Status|Depends on|
+|---|---|---|---|---|
+|T7.1|README: objective, sources, environment, run order, results, limitations|D|⏸ Pending — README still needs current results/status|T6.4|
+|T7.2|Stakeholder report, one CRISP-DM section per owner of that phase|All|⏸ Not started / no report deliverable verified|T6.4|
+|T7.3|Slides and demo script (follow one merchant decision from start to end)|E|⏸ Not started|T7.2|
+|T7.4|Final checklist (section 7 of the earlier plan, repeated below)|D|⏸ Pending|T7.1–T7.3|
 
 ### Dependency picture
 
@@ -265,60 +267,60 @@ T1.1 ─┬─► T1.2 ─┬─► T1.4 (instructor)
 
 ### Dev A — Project lead and pipeline bootstrap
 
-**Stage A (core project):** bootstrapped the full project — repo setup, data profiling, IP collection, CPI scraping, country mapping, cleaning, merging, feature engineering, evaluation module, and 61/61 passing tests. All pipeline data is ready. Remaining: decision tree experiment (T5.2).
+**Stage A (core project):** bootstrapped the full project — repo setup, data profiling, IP collection, CPI scraping, country mapping, cleaning, merging, feature engineering, evaluation module, and 82/82 passing tests. All pipeline data is ready.
 
 - **Mission:** keep the pipeline running end-to-end and explore patterns in the merged data.
 - **Must know:** `requests`, JSON, pandas in depth, `ipaddress` module, scikit-learn basics, pytest. For Stage B: FastAPI and Pydantic.
 - **Files:** `notebooks/01_profile_A.ipynb`, `notebooks/04_eda_A.ipynb`, `src/modeling/experiments/decision_tree.py`.
-- **Tasks done:** T1.1, T1.2, T1.6, T2.1, T2.2, T2.4, T2.5, T2.6, T3.1–T3.5, T4.1–T4.4, T4.8.
-- **Tasks remaining:** T5.2 (decision tree).
+- **Tasks done:** T1.1, T1.2, T1.6, T2.1, T2.2, T2.4, T2.5, T2.6, T3.1–T3.5, T4.1–T4.4, T4.8, and T5.2 (decision tree).
+- **Tasks remaining:** T1.3 team contract sign-off is still outstanding; no Dev A-owned Stage A implementation task is identified as incomplete.
 - **Gets from:** nothing — all data files and pipeline stages are already built. **Hands to:** team.
-- **Done when:** EDA notebook completed and decision tree run logged in MLflow.
+- **Done when:** Stage A implementation deliverables above are complete; the shared contract sign-offs are still required.
 
 ### Dev B — Country data, dashboard review, and ablation lead
 
-**Stage A (core project):** compare static IP file vs API, review Dev E's dashboard numbers against pandas calculations, run KNN experiment, and lead both ablation studies (IP ablation + CPI ablation to settle D5). **Stage B (website):** accounts, database, saved results.
+**Stage A (core project):** static IP comparison, KNN experiment, and both IP/CPI ablation studies are complete. Dashboard number review is blocked until E creates the dashboard. **Stage B (website):** accounts, database, saved results.
 
 - **Mission:** validate geographical consistency, check dashboard analytics, and measure the real impact of external data sources on model performance.
 - **Must know:** pandas data comparisons, web scraping / country mappings, KNN modeling, Course 7 & 9. For Stage B: SQLAlchemy, password hashing, JWT/session auth.
 - **Files:** `docs/data_sources.md` (T2.3), review comments on dashboard PR (T4.6), `src/modeling/experiments/knn.py` (T5.2).
-- **Tasks done:** T2.4, T2.5, T2.6 (bootstrapped by A, reviewed by B).
-- **Tasks remaining:** T2.3 (static IP vs API comparison), T4.6 (check dashboard numbers), T5.2 (KNN), T5.3 (lead both IP and CPI ablations). Stage B: W3, W6, W10 (endpoint), W12.
+- **Tasks done:** T2.3 (static IP vs API comparison), T5.2 (KNN), T5.3 (both ablations); T2.4–T2.6 were bootstrapped by A and reviewed by B.
+- **Tasks remaining:** T4.6 (check dashboard numbers) is blocked on T4.5. Stage B: W3, W6, W10 (endpoint), W12.
 - **Gets from:** Dev A's `ip_lookup.csv` and `features.csv` (already ready), Dev E's dashboard. **Hands to:** C, D.
-- **Done when:** static IP comparison written, dashboard verified, KNN and both ablations logged in MLflow.
+- **Done when:** completed Stage A experiments and comparison deliverables are documented; dashboard review remains blocked.
 
 ### Dev C — Feature maintainer, scoring, RF/GBM experiment, and app validation
 
-**Stage A (core project):** finish merchant-feasibility matrix with E, train random forest or gradient boosting, implement and test `score_orders()` for live scoring, build app input validation helper, and prepare sample batch CSV for demo. **Stage B (website):** the scoring endpoint.
+**Stage A (core project):** the matrix is documented pending final C/E confirmation; RF/GBM experiments, `score_orders()`, parity tests, app input validation helper, and sample batch CSV are complete. **Stage B (website):** the scoring endpoint.
 
 - **Mission:** maintain feature integrity, connect the trained model to live scoring (`score_orders()`), and validate order inputs for the app.
 - **Must know:** pandas, feature transformers, scikit-learn tree ensembles, input validation.
 - **Files:** `docs/feature_availability.md`, `src/prep/`, `src/features.py`, `src/scoring.py`, `tests/test_scoring.py`, `src/modeling/experiments/rf_or_gbm.py`, `app/` (validation helper), `app/sample_batch.csv`.
-- **Tasks done:** T3.1–T3.5, T4.2–T4.4 (bootstrapped by A, maintained by C).
-- **Tasks remaining:** T1.5 (merchant matrix with E), T5.2 (random forest / gradient boosting), T5.7 (implement `score_orders()`), T5.8 (parity test), T6.3 (`app/` validation helper), T6.5 (sample batch CSV). Stage B: W5, W14.
+- **Tasks done:** T5.2 (RF/GBM), T5.7, T5.8, T6.3 validation helper, T6.5; T3.1–T3.5 and T4.2–T4.4 were bootstrapped by A and maintained by C.
+- **Tasks remaining:** T1.5 final C/E confirmation. The T6.3 UI remains with E. Stage B: W5, W14.
 - **Gets from:** Dev A (`features.csv` — ready), Dev D (`models/` saved model package). **Hands to:** Dev E (live scoring and input validation for app).
-- **Done when:** experiment in MLflow, `score_orders()` passes parity test, and app validation works.
+- **Done when:** C-owned Stage A code deliverables are complete; final matrix confirmation remains shared with E.
 
 ### Dev D — Evaluation plan, training harness, model selection, and instructor comms
 
-**Stage A (core project):** send instructor questions and record answers, fill in evaluation plan, build the shared training harness (after Course 9), run logistic regression experiment, select champion model and threshold on validation data, save model package, agree deployment scope, and write final README. **Stage B (website):** model packaging and end-to-end tests.
+**Stage A (core project):** instructor questions are drafted but not sent; the evaluation plan, training harness, Logistic Regression experiment, model selection, validation threshold, test evaluation, and model package are complete. Deployment scope and final README remain open. **Stage B (website):** model packaging and end-to-end tests.
 
 - **Mission:** ensure all models are trained on the same harness and evaluated consistently; calibrate review threshold to merchant capacity.
 - **Must know:** Course 9 (scikit-learn pipelines, cross-validation/splits, PR-AUC, class imbalance), MLflow and joblib (Course 10).
 - **Files:** `docs/instructor_answers.md`, `docs/evaluation_plan.md`, `src/modeling/pipeline.py`, `src/modeling/experiments/logistic_regression.py`, `scripts/05_train.py`, `models/`, `docs/model_card.md`, `README.md`.
-- **Tasks done:** T1.1, T4.8 (bootstrapped by A).
-- **Tasks remaining:** T1.4 (send instructor questions & record answers), T4.7 (evaluation plan), T5.1 (training harness), T5.2 (logistic regression), T5.4–T5.6 (select model, threshold, save `models/`), T6.2 (agree deployment scope with instructor), T7.1 (final README), T7.4 (final checklist). Stage B: W1, W14.
+- **Tasks done:** T4.7 (plan drafted/reconciled), T5.1, T5.2 (Logistic Regression), T5.4–T5.6; T1.1 and T4.8 were bootstrapped by A.
+- **Tasks remaining:** T1.4 (send questions and record answers), formal Gate G1 agreement, T6.2 (instructor deployment scope), T7.1 (README), and T7.4 (final checklist). Stage B: W1, W14.
 - **Gets from:** Dev A (`features.csv` — ready). **Hands to:** Dev C & E (`models/` saved package).
-- **Done when:** all 5 models compared in MLflow, threshold tuned on validation split, champion model saved, and README finalized.
+- **Done when:** the selected model/package deliverables are complete; the SVM experiment, instructor-dependent scope, and final documentation remain open.
 
 ### Dev E — Dashboard and app (interface + deploy)
 
-**Stage A (core project):** finish merchant matrix with C, build historical dashboard, build app user interface (form + CSV upload + preview + download), deploy both dashboard and app, test from another device, run SVM experiment on a sample, and prepare presentation slides and demo script. **Stage B (website):** frontend website pages.
+**Stage A (core project):** dashboard, app UI, deployment, SVM experiment beyond its starter candidate, and presentation slides/demo are not complete. The merchant matrix is documented pending C/E confirmation. **Stage B (website):** frontend website pages.
 
 - **Mission:** deliver clear stakeholder-facing visualizations and an intuitive, deployed application that works seamlessly during the live demo.
 - **Must know:** Plotly / Folium / Streamlit or Dash (Course 8), frontend UI, file uploads, deployment platforms (e.g. Streamlit Cloud / Render / Hugging Face).
 - **Files:** `dashboard/`, `app/` (interface and app entry), `src/modeling/experiments/svm.py`.
-- **Tasks remaining:** T1.5 (merchant matrix with C), T4.5 (historical dashboard), T5.2 (SVM on sample), T6.1 (add model results to dashboard), T6.3 (app interface), T6.4 (deploy app & dashboard), T7.3 (slides and demo script). Stage B: W7, W8, W9, W10 (UI), W11.
+- **Tasks remaining:** T1.5 (final matrix confirmation), T4.5 (historical dashboard), T5.2 (complete SVM experiment), T6.1 (dashboard model metrics), T6.3 (app UI), T6.4 (deployment), T7.3 (slides and demo script). Stage B: W7, W8, W9, W10 (UI), W11.
 - **Gets from:** Dev A (`transactions_merged.csv`), Dev C (`score_orders()`, validation helper), Dev D (model metrics). **Hands to:** instructor and stakeholders.
 - **Done when:** deployed public app & dashboard accessible from another device, and demo script ready.
 
@@ -476,12 +478,13 @@ git push -u origin dev-A/ip-batch-lookup
 
 **Final checklist before submission**
 
-- [ ] Instructor answers recorded for dataset suitability, external sources, and deployment scope
-- [ ] Primary data profile reports the real dates, class balance, duplicates, and missing values
-- [ ] Raw API and scraped inputs are saved; failures and join coverage are documented
-- [ ] The cleaned dataset and the historical dashboard rebuild from saved inputs
-- [ ] Features use only information available at screening time
-- [ ] Models are compared fairly; the threshold was chosen on validation data
-- [ ] Held-out results show frauds caught, frauds missed, and genuine orders sent for review
+- [ ] Instructor answers recorded for dataset suitability, external sources, and deployment scope (questions are drafted but not sent)
+- [x] Primary data profile reports the real dates, class balance, duplicates, and missing values
+- [x] Raw API and scraped inputs are saved; failures and join coverage are documented
+- [ ] The cleaned dataset and the historical dashboard rebuild from saved inputs (dataset rebuild is done; dashboard is not started)
+- [x] Features use only information available at screening time
+- [ ] All assigned model families are compared fairly (SVM remains incomplete)
+- [x] Review threshold was chosen on validation data (maximum F1; 0.511358)
+- [x] Held-out results show frauds caught, frauds missed, and genuine orders sent for review
 - [ ] README, report, slides, and demo explain the merchant's decision and the limits of the evidence
 - [ ] Stage B follows the scope the instructor approved

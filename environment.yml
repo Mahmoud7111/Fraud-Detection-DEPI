@@ -6,6 +6,8 @@ dependencies:
   - python=3.10
   - pandas
   - numpy
+  - "libblas=*=*openblas"
+  - "liblapack=*=*openblas"
   - requests
   - beautifulsoup4
   - lxml

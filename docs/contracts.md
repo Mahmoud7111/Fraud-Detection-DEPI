@@ -2,6 +2,7 @@
 
 _Owner: Dev A (driven by A for Task T1.3; formal sign-off by all five developers required before Gate G1)._
 _Version: 0.1 — in force for implementation (Phases 2–4 were built against it)._
+_Status: implementation-conformant as of 2026-11-28 (82/82 tests passing). Human sign-off is still required — see the table at the end._
 
 ---
 
@@ -89,10 +90,31 @@ _Version: 0.1 — in force for implementation (Phases 2–4 were built against i
 
 ## Sign-off
 
-| Dev | Date | Notes |
+**Automated conformance (2026-11-28):** `pytest tests/ -q` → **82 passed**. This proves the code matches the contracts; it does not replace a human review.
+
+### Conformance evidence
+
+| Contract | Implementation | Enforced by |
 |---|---|---|
-| A | | |
-| B | | |
-| C | | |
-| D | | |
-| E | | |
+| C1 raw transactions | `src/common/io.py::load_raw()` | `tests/test_data.py` |
+| C2 IP lookup | `src/collect/ip_lookup.py`, `src/common/ips.py`, `data/interim/ip_lookup.csv` | `tests/test_collect_ip.py`, `tests/test_data.py` |
+| C3 CPI + country map | `src/collect/cpi_scrape.py`, `data/interim/cpi.csv`, `country_name_map.csv` | `tests/test_cpi.py` |
+| C4 merged dataset | `src/prep/clean.py`, `src/prep/merge.py` | `tests/test_data.py` (row-count invariant) |
+| C5 features | `src/features.py`, `data/processed/features.csv` | `tests/test_features.py`, `tests/test_diagnostics.py` |
+| C6 model package | `src/modeling/pipeline.py`, `models/` | `tests/test_modeling.py` |
+| C7 scoring | `src/scoring.py` | `tests/test_scoring.py`, `tests/test_scoring_parity.py` |
+| C8 evaluation | `src/evaluation.py` | `tests/test_evaluation.py` |
+
+### Human sign-off (T1.3)
+
+Each developer confirms the contracts their work depends on. Signing means: "I have reviewed C1–C8 and my code/outputs conform; I agree not to change a contract without the `contract-change` process."
+
+| Dev | Contracts reviewed | Decision | Date |
+|---|---|---|---|
+| A | C1–C8 | ☐ approve ☐ changes requested | |
+| B | C2, C3, C5, C8 | ☐ approve ☐ changes requested | |
+| C | C4, C5, C6, C7 | ☐ approve ☐ changes requested | |
+| D | C5, C6, C7, C8 | ☐ approve ☐ changes requested | |
+| E | C5, C6, C7 | ☐ approve ☐ changes requested | |
+
+> **Status:** prepared 2026-11-28. The boxes are intentionally blank — a human must tick them. Do not mark T1.3 "done" until all five rows have a date.

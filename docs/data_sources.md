@@ -42,7 +42,29 @@ Companion file from the same download: `data/raw/IpAddress_to_Country.csv` (stat
 | **Known limitations** | IPs are from ~2015; current geolocation may differ. Raw values carry fractional parts and are truncated before lookup. Free tier is non-commercial only. |
 
 ### Static IP-country comparison (T2.3)
-_(Fill in after T2.3: sample size, match rate, significant discrepancies.)_
+
+**Question:** does the companion `data/raw/IpAddress_to_Country.csv` agree with the live ip-api results used by the pipeline?
+
+**Method (reproducible):**
+- **Sample:** 5,000 IPs drawn with `random_state=42` from the 122,975 unique IPs whose API lookup succeeded.
+- **Lookup:** the static file is an inclusive-range table (`lower_bound_ip_address` … `upper_bound_ip_address`, 138,846 ranges, no overlaps). Each sample IP was matched with a sorted `searchsorted` lookup plus an upper-bound check.
+- **Name comparison:** twice — (a) exact, case-sensitive; (b) after NFKC normalisation, case-folding, whitespace/parenthetical/semicolon cleanup, and a small alias map for known exonyms (`Korea Republic of` → South Korea, `Russian Federation` → Russia, `Viet Nam` → Vietnam, `Czech Republic` → Czechia, `Türkiye`/`Turkey`, etc.). Alias normalisation separates *naming differences* from *actual country disagreements*.
+
+**Results:**
+
+| Check | Sample (5,000) | Full resolved set (122,975) |
+|---|---|---|
+| Static file has a range covering the IP | 99.70% (4,985) | 99.61% (122,498) |
+| Exact name match (of static-matched) | 81.18% (4,047) | 81.75% (100,139) |
+| **Alias-normalised match** | **89.21% (4,447)** | **89.61% (109,770)** |
+| Naming variant only | 400 | 9,631 |
+| Genuine different country | 538 | 12,728 |
+
+**Naming variants (not errors):** South Korea ↔ Korea Republic of, The Netherlands ↔ Netherlands, Taiwan ↔ Taiwan; Republic of China (ROC), Russia ↔ Russian Federation, Vietnam ↔ Viet Nam, Czechia ↔ Czech Republic, Türkiye ↔ Turkey, Iran ↔ Iran (ISLAMIC Republic Of).
+
+**Genuine disagreements:** the residual ~10.8% of static-matched sample IPs map to a different country. The largest sample pairs are Canada ↔ United States (42 + 23), United Kingdom → United States (37), and India / Japan / Germany / Sweden / Australia → United States. The static file is a fixed block table shipped with the Kaggle download; the API snapshot is dated 2026-11-17. IPv4 blocks are reassigned over time, so a 2015-era block table and an eleven-years-later API snapshot are expected to disagree on part of the address space. This is a temporal-validity difference, not evidence that either source is corrupt.
+
+**Decision:** keep the live API (`ip_lookup.csv`) as the modelling source because it also supplies `proxy` and `hosting`, which the static file does not. The static file is documented as an offline / fallback cross-check, not a replacement. A future rebuild that cannot call the API can use the static file, accepting the ~10.8% country disagreement and losing the proxy/hosting flags.
 
 ---
 
