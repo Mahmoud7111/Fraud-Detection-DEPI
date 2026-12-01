@@ -109,7 +109,7 @@ def train(
 
     for name, model, scaler in _all_candidates():
         train_x, train_y = X_train, y_train
-        if name == "svm_sample" and len(X_train) > SVM_TRAIN_ROWS:
+        if name.startswith("svm") and len(X_train) > SVM_TRAIN_ROWS:
             train_x, _, train_y, _ = train_test_split(
                 X_train, y_train, train_size=SVM_TRAIN_ROWS,
                 stratify=y_train, random_state=RANDOM_SEED,

@@ -14,16 +14,17 @@ from src.config import RANDOM_SEED
 
 
 def svm_candidates():
-    """Yield (name, model) pairs for SVM experiments.
-
-    TODO (Dev E — T5.2): sweep kernel and C, e.g.:
-        for kernel in ("rbf", "linear"):
-            for C in (0.1, 1.0, 10.0):
-                ...
-    Starter single-candidate below; replace with the sweep.
-    """
-    yield "svm_sample", SVC(
-        probability=True,
-        class_weight="balanced",
-        random_state=RANDOM_SEED,
-    )
+    """Yield (name, model) pairs for SVM experiments (kernel × C sweep)."""
+    for kernel in ("rbf", "linear"):
+        for c_value in (0.1, 1.0, 10.0):
+            yield (
+                f"svm_{kernel}_c{c_value}",
+                SVC(
+                    kernel=kernel,
+                    C=c_value,
+                    probability=True,
+                    class_weight="balanced",
+                    max_iter=5000,
+                    random_state=RANDOM_SEED,
+                ),
+            )

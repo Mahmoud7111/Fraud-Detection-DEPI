@@ -36,9 +36,11 @@ MODEL_PIPELINE   = MODELS_DIR / "fraud_pipeline.joblib"
 INPUT_SPEC_JSON  = MODELS_DIR / "input_spec.json"
 THRESHOLD_JSON   = MODELS_DIR / "threshold.json"
 
-# ── Docs and scripts ──────────────────────────────────────────────────────────
-DOCS_DIR    = ROOT / "docs"
-SCRIPTS_DIR = ROOT / "scripts"
+# ── Docs, scripts, app, and dashboard ─────────────────────────────────────────
+DOCS_DIR          = ROOT / "docs"
+SCRIPTS_DIR       = ROOT / "scripts"
+SAMPLE_BATCH      = ROOT / "app" / "sample_batch.csv"
+DASHBOARD_OUT_DIR = ROOT / "dashboard" / "output"
 
 # ── Tests ─────────────────────────────────────────────────────────────────────
 FIXTURES_DIR        = ROOT / "tests" / "fixtures"

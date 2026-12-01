@@ -22,16 +22,12 @@ How it works
 from __future__ import annotations
 
 import io
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from app.validation import validate_headers, validate_rows
-
-ROOT = Path(__file__).resolve().parents[1]
-MODEL_FILE = ROOT / "models" / "fraud_pipeline.joblib"
-SAMPLE_BATCH = ROOT / "app" / "sample_batch.csv"
+from src.config import MODEL_PIPELINE as MODEL_FILE, ROOT, SAMPLE_BATCH
 
 MAX_ROWS = 10_000  # keeps the free hosting tier responsive
 PLACEHOLDER_SCORE = 0.5

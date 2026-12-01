@@ -19,21 +19,27 @@ from __future__ import annotations
 
 import argparse
 import html
+import sys
 from pathlib import Path
 
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from src.config import (  # noqa: E402
+    DASHBOARD_OUT_DIR as OUT_DIR,
+    ROOT,
+    TRANSACTIONS_CLEAN as CLEAN_CSV,
+    TRANSACTIONS_MERGED as MERGED_CSV,
+)
+
 try:
     from dashboard import analysis as an
 except ImportError:  # running as a plain script: dashboard/ is on sys.path
     import analysis as an
-
-# TODO: move these into src/config.py (working agreement rule 8) via a PR to Dev A.
-ROOT = Path(__file__).resolve().parents[1]
-MERGED_CSV = ROOT / "data" / "processed" / "transactions_merged.csv"
-CLEAN_CSV = ROOT / "data" / "interim" / "transactions_clean.csv"
-OUT_DIR = ROOT / "dashboard" / "output"
 
 BAR = "#3B5BDB"
 BAR_LIGHT = "#A5B4FC"
