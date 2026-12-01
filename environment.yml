@@ -28,3 +28,4 @@ dependencies:
     - mlflow
     - joblib
     - ipapi
+    - streamlit==1.65.0
