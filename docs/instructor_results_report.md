@@ -7,6 +7,19 @@
 
 ---
 
+> ## ⚠️ Read this first
+>
+> **Your score is not broken.** Most fraud orders in this dataset look exactly like normal orders, so `0.1461` is the **ceiling of this dataset**, not a pipeline bug.
+>
+> - **65% of test frauds are on a brand-new device.** In that group the fraud rate is **3.17%**, and every feature (price, age, browser, country, etc.) is statistically identical between fraud and normal. The model scores **0.035** there — almost random — and that is expected.
+> - **The other 35% (shared devices) is where the model works:** **22.9%** fraud, PR-AUC **0.276**.
+> - **Every legitimate fix was tested** (XGBoost, burst weighting, 10 behavioral features, extra features, ensembles, refit, tuning). All moved the result by **≤0.003** — inside random noise.
+> - **There is no code fix left with this data.** A materially higher score needs new data (card checks, repeat-customer history, shipping address) — that is **Stage B**.
+>
+> **The result to present:** at **1% review capacity, 33.0% precision (7.2× random)**; at 5%, 23.7% (5.2×); top-100 catches 34 frauds, top-1,000 catches 249. Full evidence in **Section 7, Steps 3–4**.
+
+---
+
 ## 1. The Big Picture: What This Project Does
 
 When a customer places an order, we want to output a **risk score between `0.0` and `1.0`** at the exact second the order is placed:
@@ -162,6 +175,71 @@ After seeing `Test PR-AUC = 0.1461`, we tested **3 ideas** (without overwriting 
    - Across 3 different months, the 10 new features averaged `0.1170` vs `0.1167` (`+0.0003` — pure noise).
    - **Root Cause:** ~70% of real frauds in `Valid` and `Test` are **first-time orders on brand-new devices (`users_per_device == 1`)** where all new behavioral clues are empty (`last_1h = 0`, `last_seen = NaN`) and the price (`$35`), age (`33`), browser, and country score (`64`) are identical to normal customers. Without credit-card checks or repeat-customer history, **no model** can separate identical orders without leaking future data.
 3. **Final Decision:** Keep Contract C5 clean at **19 features** and keep **`hgb_lr0.05_l15_leaf50`** as our Stage A model.
+
+---
+
+### Step 3 — Why `0.1461` Is the Information Limit (Ceiling Analysis)
+
+> **In one sentence: your score is not broken — most fraud orders look exactly like normal orders, so `0.1461` is the ceiling of this dataset, not a pipeline bug.**
+
+The right question is not "can we push PR-AUC higher?" but "how much signal is actually in these 19 features?" We answered it by splitting the test set by `users_per_device`:
+
+| Test group | Rows | Frauds | Fraud rate | Model PR-AUC | Model ROC |
+|---|---:|---:|---:|---:|---:|
+| New device (`users_per_device == 1`) | 21,075 | 669 (64.7%) | 3.17% | **0.0353** | 0.5205 |
+| Shared device (`users_per_device >= 2`) | 1,593 | 365 (34.5%) | 22.91% | **0.2760** | 0.5572 |
+| All test | 22,668 | 1,034 | 4.56% | **0.1461** | 0.6611 |
+
+For the 65% of frauds on a brand-new device, the model is essentially random (`0.0353` vs `0.0317` base; ROC `0.5205`). Every univariate signal inside that group is flat — purchase value, age, sex, source, browser, CPI score, proxy/hosting, hour, and signup gap all sit at roughly 3.2–3.5% fraud. Those orders are statistically indistinguishable from legitimate orders using the columns this dataset provides.
+
+The shared-device group is where the model works: 22.9% fraud and PR-AUC `0.2760`. That is exactly what `users_per_device` / `users_per_ip` measure.
+
+**How high could any model go?** Oracle bounds on the test split:
+
+| Scenario | Test PR-AUC |
+|---|---:|
+| Random ranking | 0.048 |
+| Perfect ranking of the shared-device group only, random inside the new-device group | 0.399 |
+| Perfect ranking of the new-device group only, random inside the shared-device group | 0.661 |
+| Perfect everywhere | 1.000 |
+
+The current model (`0.1461`) already beats a perfect device-count split with random ranking inside each group (`0.125`). The `0.661` row is the key: a materially higher score needs **new information about new-device orders**, not a better model on the existing columns.
+
+**Every legitimate lever was tested and none moved the test score beyond noise.** Validation seed noise is ±0.0015–0.0022:
+
+| Change | Validation PR-AUC | Test PR-AUC | Verdict |
+|---|---:|---:|---|
+| Official champion, 19 features | **0.1392** | **0.1461** | baseline |
+| + 10 behavioral features (`scripts/07_...`) | 0.1370 ± 0.0022 | — | slightly worse |
+| + extra point-in-time features (device/IP age, devices per IP, countries per device, value ratio) | 0.1312 ± 0.0015 | — | worse |
+| + country dummies | 0.1393 | — | no gain |
+| XGBoost tuned | 0.129–0.132 | 0.1421 (refit) | worse / tied |
+| Random Forest, 500 trees | 0.133–0.135 | — | worse |
+| Ensemble HGB + XGB / RF / LogReg | 0.136–0.138 | 0.1468 | noise |
+| Refit on train + valid | — | 0.1467 | noise |
+| HGB without early stopping, 200 iterations | 0.1421 | 0.1422 | valid gain, no test gain |
+| Burst weighting | LogReg 0.119 → 0.129; HGB unchanged | — | no gain for the champion |
+
+> The earlier `0.1413` for the 10 behavioral features was a single-fold result. On the official three-seed validation the same feature set is `0.1370 ± 0.0022`, i.e. slightly worse than the `0.1392` baseline. The conclusion is unchanged: no gain.
+
+**Conclusion:** the Stage A model is at the information limit of the available data. The right response is not to keep tuning; it is to report the operating point that matters and to state clearly what Stage B data would unlock.
+
+### Step 4 — The Metric That Actually Matters: Review Capacity
+
+A merchant does not review 22,668 orders; it reviews the top few hundred. The model's value is that the review budget is spent on the riskiest orders:
+
+| Test operating point | Precision | Lift vs 4.56% base | Recall | Frauds caught |
+|---|---:|---:|---:|---:|
+| Review top 0.5% (113 orders) | 33.6% | 7.4× | 3.7% | 38 |
+| Review top 1% (227 orders) | **33.0%** | **7.2×** | 7.3% | 75 |
+| Review top 5% (1,133 orders) | **23.7%** | **5.2×** | 25.9% | 268 |
+| Review top 10% (2,267 orders) | 17.4% | 3.8× | 38.1% | 394 |
+| Top 100 ranked | 34.0% | 7.5× | 3.3% | 34 |
+| Top 1,000 ranked | 24.9% | 5.5× | 24.1% | 249 |
+
+At the saved threshold (`0.5114`), `6.88%` of orders are flagged, precision is `22.8%` (`4.9×` base), and recall is `34.3%`. For a team with 1% review capacity, **one in three flagged orders is fraud instead of one in twenty-two.** That is the defensible business result, and it does not depend on PR-AUC.
+
+**Stage B data ask (the honest path to a higher score):** repeat-customer purchase history, card/payment verification, shipping address and distance, device fingerprint, email/phone verification, and delayed chargeback labels. The `0.661` new-device oracle bound is the quantitative justification.
 
 ---
 

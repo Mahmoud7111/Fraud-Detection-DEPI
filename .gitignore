@@ -36,6 +36,9 @@ mlflow.db
 models/*.joblib
 models/*.json
 
+# ── Generated dashboard output (rebuilt by dashboard/build_dashboard.py) ──────
+dashboard/output/
+
 # ── Secrets and credentials ───────────────────────────────────────────────────
 *.pem
 *.key
