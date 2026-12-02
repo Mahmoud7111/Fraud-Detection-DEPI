@@ -32,12 +32,28 @@ mlruns/
 mlartifacts/
 mlflow.db
 
-# ── Trained model artifacts (rebuilt by scripts/05_train.py) ─────────────────
+# ── Trained model artifacts ──────────────────────────────────────────────────
+# Rebuilt by scripts/05_train.py. The three files the app loads at scoring time
+# are committed on purpose: the deployed app has no data/ directory (T6.4).
 models/*.joblib
+!models/fraud_pipeline.joblib
 models/*.json
+!models/input_spec.json
+!models/threshold.json
+
+# Slim gzipped lookup bundle for the deployed app (scripts/09_package_deploy.py).
+# These are the only parts of data/interim/ that ship, because scoring cannot
+# resolve an IP address without them.
+models/*.gz
+!models/ip_lookup.csv.gz
+!models/cpi.csv.gz
+!models/country_name_map.csv.gz
 
 # ── Generated dashboard output (rebuilt by dashboard/build_dashboard.py) ──────
-dashboard/output/
+# The tables are review notes; the HTML is committed because the deployed
+# dashboard serves this exact file.
+dashboard/output/*
+!dashboard/output/historical_dashboard.html
 
 # ── Secrets and credentials ───────────────────────────────────────────────────
 *.pem

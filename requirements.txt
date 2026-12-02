@@ -1,0 +1,14 @@
+# Runtime dependencies for the deployed Stage A app (T6.4) and dashboard.
+# Pinned to the versions the model was trained and tested with
+# (conda env `fraud-detection`, Python 3.10).
+#
+# Streamlit Community Cloud installs this file automatically.
+# Training-only packages (mlflow, xgboost, pytest, matplotlib, seaborn,
+# jupyter) are deliberately NOT here — they are not needed to serve the app.
+
+streamlit==1.65.0
+pandas==2.3.3
+numpy==2.2.6
+scikit-learn==1.7.2
+joblib==1.6.0
+plotly==7.0.0

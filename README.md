@@ -142,6 +142,46 @@ and Dev E the held-out metrics for the dashboard.
 
 ---
 
+## Deployment (T6.4)
+
+The deployed app loads three things from `models/` that the local pipeline keeps in git-ignored
+folders: the trained pipeline, the threshold, and slim gzipped copies of the IP/CPI lookup tables.
+They are committed on purpose so a fresh clone can score orders without `data/`.
+
+```bash
+# 1. Write the slim lookup bundle into models/ (~0.8 MB instead of 13 MB of interim data)
+python scripts/09_package_deploy.py
+
+# 2. Build the dashboard HTML that the deployed dashboard serves
+python dashboard/build_dashboard.py
+
+# 3. Sanity-check the app locally
+streamlit run app/streamlit_app.py
+```
+
+`src.scoring` prefers `data/interim/<file>` and falls back to `models/<file>.gz`, so local runs and
+tests are unchanged.
+
+### Streamlit Community Cloud
+
+Deploy both entry points from the same repository (two separate apps, same repo and branch):
+
+| App | Main file path |
+|---|---|
+| Order screening app | `app/streamlit_app.py` |
+| Historical dashboard | `dashboard/streamlit_dashboard.py` |
+
+`requirements.txt` contains the pinned runtime dependencies; Streamlit Cloud installs it
+automatically. No secrets or environment variables are needed — the model and lookups are in the
+repository.
+
+**Acceptance check (T6.4):** open both public URLs on a phone or another machine, score
+`app/sample_batch.csv`, and confirm scores are real numbers rather than the `0.500` placeholder.
+The app shows a yellow banner when it cannot find a model, so a placeholder score can never be
+mistaken for a real one.
+
+---
+
 ## Deliverables Tracker
 
 > [!NOTE]
@@ -206,7 +246,10 @@ and Dev E the held-out metrics for the dashboard.
 
 | Task | Status |
 |---|---|
-| App, dashboard, deploy, slides, report | ⏸ Not started |
+| T6.3 App (order form + CSV upload) | ✅ Done — `app/streamlit_app.py` |
+| T6.4 Deployment | 🟡 Repo prepared — `requirements.txt`, `models/` bundle, `scripts/09_package_deploy.py`; public Streamlit Cloud URL and external-device check pending |
+| T4.5 Historical dashboard | ✅ Done — `dashboard/build_dashboard.py` → standalone HTML |
+| Slides and final report | ⏸ Slides pending; `docs/instructor_results_report.md` written |
 
 ### Running Automated Tests
 
