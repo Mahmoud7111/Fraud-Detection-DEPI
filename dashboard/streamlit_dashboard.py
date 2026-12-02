@@ -1,0 +1,237 @@
+"""
+Historical fraud dashboard, Streamlit version (T4.5).
+
+Owner: Dev E.  Numbers come from dashboard/analysis.py, the same code that
+builds the HTML dashboard, so the two show the same figures.
+
+Run from the project root:
+
+    streamlit run dashboard/streamlit_dashboard.py
+
+These rates use the whole dataset. They describe the past and are NOT model
+inputs (see the note on the page).
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:  # `streamlit run` only puts the script folder on the path
+    sys.path.insert(0, str(ROOT))
+
+import pandas as pd  # noqa: E402
+import plotly.express as px  # noqa: E402
+import streamlit as st  # noqa: E402
+
+from dashboard import analysis as an  # noqa: E402
+from src.config import TRANSACTIONS_CLEAN, TRANSACTIONS_MERGED  # noqa: E402
+
+st.set_page_config(page_title="Historical fraud dashboard", page_icon="📊", layout="wide")
+
+BAR_COLOR = "#1f4e79"
+LIGHT_COLOR = "#9ecae1"  # groups with fewer than MIN_ORDERS orders
+HOVER = (
+    "%{x}<br>fraud rate %{y:.2f}%"
+    "<br>%{customdata[0]:,} orders, %{customdata[1]:,} frauds<extra></extra>"
+)
+
+
+# --------------------------------------------------------------------------
+# Data
+# --------------------------------------------------------------------------
+def _source() -> Path | None:
+    if TRANSACTIONS_MERGED.exists():
+        return TRANSACTIONS_MERGED
+    if TRANSACTIONS_CLEAN.exists():
+        return TRANSACTIONS_CLEAN
+    return None
+
+
+@st.cache_data(show_spinner="Loading transactions...")
+def load(path_str: str):
+    return an.load_transactions(path_str)
+
+
+# --------------------------------------------------------------------------
+# Charts
+# --------------------------------------------------------------------------
+def rate_chart(table, title: str, overall: float, x_title: str = ""):
+    t = table.copy()
+    t["fraud_rate_pct"] = t["fraud_rate"] * 100
+    t["light"] = t["low_n"]
+    fig = px.bar(
+        t,
+        x="group",
+        y="fraud_rate_pct",
+        color="light",
+        color_discrete_map={False: BAR_COLOR, True: LIGHT_COLOR},
+        custom_data=["orders", "frauds"],
+        title=title,
+        labels={"group": x_title, "fraud_rate_pct": "fraud rate (%)"},
+    )
+    fig.update_traces(hovertemplate=HOVER)
+    fig.update_layout(showlegend=False, margin=dict(t=60, b=40), yaxis_ticksuffix="%")
+    fig.add_hline(
+        y=overall * 100,
+        line_dash="dash",
+        line_color="grey",
+        annotation_text=f"overall {overall * 100:.2f}%",
+        annotation_position="top left",
+    )
+    fig.update_xaxes(type="category")
+    return fig
+
+
+def show_table(table) -> None:
+    shown = table.copy()
+    shown["fraud_rate"] = (shown["fraud_rate"] * 100).round(2)
+    st.dataframe(
+        shown.rename(columns={"fraud_rate": "fraud rate (%)"}),
+        hide_index=True,
+    )
+
+
+def section(table, title: str, overall: float, x_title: str = "") -> None:
+    st.plotly_chart(rate_chart(table, title, overall, x_title))
+    with st.expander("Table with counts"):
+        show_table(table)
+    if table["low_n"].any():
+        st.caption(f"Lighter bars: fewer than {an.MIN_ORDERS} orders, read with care.")
+
+
+# --------------------------------------------------------------------------
+# Model results (T6.1)
+# --------------------------------------------------------------------------
+def model_tab() -> None:
+    """Model results on the test set (T6.1). Needs models/ and data/processed/features.csv."""
+    import json
+
+    import joblib
+
+    from src.config import FEATURES_CSV, MODEL_PIPELINE, THRESHOLD_JSON
+    from src.evaluation import evaluate
+    from src.modeling.pipeline import load_splits
+
+    st.caption(
+        "Test set only. This is the final evaluation (T5.5): do not change the model or the "
+        "threshold based on this page. An order is flagged when its score is at or above the threshold."
+    )
+    if not (MODEL_PIPELINE.exists() and THRESHOLD_JSON.exists() and FEATURES_CSV.exists()):
+        st.info("No trained model yet. models/ and features.csv are needed for this tab.")
+        return
+
+    @st.cache_resource(show_spinner="Loading model...")
+    def _pipeline():
+        return joblib.load(MODEL_PIPELINE)
+
+    threshold = float(json.loads(THRESHOLD_JSON.read_text(encoding="utf-8"))["threshold"])
+    _, _, _, _, X_test, y_test = load_splits()
+    scores = _pipeline().predict_proba(X_test)[:, 1]
+    metrics = evaluate(y_test, scores, threshold=threshold)
+
+    ids = pd.read_csv(FEATURES_CSV, usecols=["transaction_id", "split"])
+    test_ids = ids.loc[ids["split"] == "test", "transaction_id"].reset_index(drop=True)
+    results = pd.DataFrame(
+        {
+            "transaction_id": test_ids,
+            "class": y_test.reset_index(drop=True).to_numpy(),
+            "risk_score": scores,
+        }
+    )
+    results["flagged"] = results["risk_score"] >= threshold
+
+    frauds = int(results["class"].sum())
+    caught = int(((results["class"] == 1) & results["flagged"]).sum())
+    flagged = int(results["flagged"].sum())
+
+    a, b, c, d = st.columns(4)
+    a.metric("PR-AUC", f"{metrics['pr_auc']:.3f}")
+    b.metric("Threshold", f"{threshold:.4f}")
+    c.metric("Flagged", f"{flagged:,}")
+    d.metric("Frauds caught", f"{caught:,} of {frauds:,}")
+
+    numeric = sorted((k, v) for k, v in metrics.items() if isinstance(v, (int, float)))
+    with st.expander("All metrics"):
+        st.dataframe(pd.DataFrame(numeric, columns=["metric", "value"]), hide_index=True)
+        for key in ("confusion", "frauds_in_top_k"):
+            if isinstance(metrics.get(key), dict):
+                st.markdown(f"**{key}**")
+                st.json(metrics[key])
+
+    left, right = st.columns(2)
+    with left:
+        st.markdown("**Flagged orders (highest risk first, top 20)**")
+        st.dataframe(results[results["flagged"]].nlargest(20, "risk_score"), hide_index=True)
+    with right:
+        st.markdown("**Missed frauds (highest scores, top 20)**")
+        missed = results[(results["class"] == 1) & ~results["flagged"]]
+        st.dataframe(missed.nlargest(20, "risk_score"), hide_index=True)
+
+
+# --------------------------------------------------------------------------
+# Page
+# --------------------------------------------------------------------------
+st.title("Historical fraud dashboard")
+st.caption("Descriptive only: these rates describe past orders and are not model inputs.")
+
+source = _source()
+if source is None:
+    st.error(
+        "No data file found. Build data/processed/transactions_clean.csv "
+        "(run scripts/03_build_dataset.py) and reload this page."
+    )
+    st.stop()
+
+df = load(str(source))
+overall = an.overview(df)
+overall_rate = overall["fraud_rate"]
+
+st.sidebar.markdown("**Data**")
+st.sidebar.write(source.name)
+st.sidebar.write(f"{overall['orders']:,} orders")
+st.sidebar.write(f"{overall['first_purchase']:%Y-%m-%d} to {overall['last_purchase']:%Y-%m-%d}")
+
+a, b, c, d = st.columns(4)
+a.metric("Orders", f"{overall['orders']:,}")
+b.metric("Frauds", f"{overall['frauds']:,}")
+c.metric("Fraud rate", f"{overall_rate * 100:.2f}%")
+d.metric("Purchases from", f"{overall['first_purchase']:%Y-%m-%d}")
+
+tab_customer, tab_age_value, tab_timing, tab_devices, tab_ip, tab_model = st.tabs(
+    ["Customer and channel", "Age and order value", "Timing", "Shared devices", "IP and country", "Model results"]
+)
+
+with tab_customer:
+    section(an.by_category(df, "browser"), "Fraud rate by browser", overall_rate, "browser")
+    section(an.by_category(df, "source"), "Fraud rate by source", overall_rate, "source")
+    section(an.by_category(df, "sex"), "Fraud rate by sex", overall_rate, "sex")
+
+with tab_age_value:
+    section(an.by_age(df), "Fraud rate by age band", overall_rate, "age")
+    section(an.by_purchase_value(df), "Fraud rate by purchase value (equal-size bands)", overall_rate, "value")
+
+with tab_timing:
+    st.info(
+        "Orders where signup and purchase are within one second are all fraud in this dataset. "
+        "Do not use the gap as a rule on its own."
+    )
+    section(an.by_signup_gap(df), "Fraud rate by time from signup to purchase", overall_rate, "gap")
+    section(an.by_hour(df), "Fraud rate by hour of purchase", overall_rate, "hour")
+    section(an.by_month(df), "Fraud rate by month of purchase", overall_rate, "month")
+
+with tab_devices:
+    section(an.by_device_sharing(df), "Fraud rate by number of users on the same device", overall_rate, "users")
+
+with tab_ip:
+    if "country" in df.columns:
+        section(an.by_country(df), "Fraud rate by country (top 15 by orders)", overall_rate, "country")
+    else:
+        st.info("Country data is only in the merged file (transactions_merged.csv). Build it to see this tab.")
+    if "is_proxy" in df.columns:
+        section(an.by_flag(df, "is_proxy"), "Fraud rate for proxy IPs", overall_rate, "proxy")
+    if "cpi_score" in df.columns:
+        section(an.by_cpi(df), "Fraud rate by country corruption score (CPI)", overall_rate, "CPI band")
+
+with tab_model:
+    model_tab()
