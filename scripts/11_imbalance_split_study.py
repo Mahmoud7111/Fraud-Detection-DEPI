@@ -80,8 +80,9 @@ def load_frame() -> tuple[pd.DataFrame, list[str]]:
 
 def split_frame(df: pd.DataFrame, strategy: str) -> dict[str, pd.DataFrame]:
     """Return train/valid/test frames for a split strategy."""
-    if strategy == "chronological":
-        return {tag: df[df["split"] == tag].copy() for tag in ("train", "valid", "test")}
+    if strategy in {"chronological", "chronological_noburst"}:
+        source = df[~df["is_burst"]] if strategy == "chronological_noburst" else df
+        return {tag: source[source["split"] == tag].copy() for tag in ("train", "valid", "test")}
 
     source = df[~df["is_burst"]] if strategy == "random_noburst" else df
     train, rest = train_test_split(
@@ -216,6 +217,14 @@ def main() -> None:
         ("random", "down_1to2", None),
         ("random", "up_1to1", None),
         ("random_noburst", "none", "balanced"),
+        # Burst removed first, then rebalance and/or random-split.
+        ("chronological_noburst", "none", "balanced"),
+        ("chronological_noburst", "down_1to1", None),
+        ("chronological_noburst", "down_1to2", None),
+        ("chronological_noburst", "up_1to1", None),
+        ("random_noburst", "down_1to1", None),
+        ("random_noburst", "down_1to2", None),
+        ("random_noburst", "up_1to1", None),
     ]
 
     for split_name, resample_name, class_weight in plans:

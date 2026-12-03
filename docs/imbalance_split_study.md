@@ -93,6 +93,59 @@ test set:
 
 ---
 
+## Results — dropping the burst from *training*
+
+The chronological test set already contains zero burst rows, so removing the burst can
+only change what the model learns. We retrained the champion three ways, changing only
+the training rows:
+
+| Training treatment | Train rows | Train fraud | Valid PR-AUC | Test PR-AUC | Top-1% | Top-5% |
+|---|---:|---:|---:|---:|---:|---:|
+| Keep burst (champion) | 105,778 | 11.42% | **0.1392** | **0.1461** | 33.0% | 23.7% |
+| Drop burst rows | 98,178 | 4.56% | 0.1344 | 0.1404 | 28.6% | 24.0% |
+| Downweight burst ×0.1 | 105,778 | 11.42% | 0.1373 | 0.1478 | 33.5% | 24.4% |
+
+Dropping the burst **lowers** test PR-AUC by 0.006 because it deletes 53.7% of all fraud
+labels. Downweighting gains +0.0017 on test but loses −0.0019 on validation — inside the
+seed noise measured above, so it would not be selected honestly. Keeping the burst wins.
+
+---
+
+## Results — burst removed **and** rebalanced, under both splits
+
+The combination "delete the burst, rebalance, and use a random split" is worse than
+either change alone. Same champion model, same 19 features; the burst is removed from
+the whole frame before splitting/resampling.
+
+| Split | Sampling | Valid PR-AUC | Test PR-AUC | Top-1% | Top-5% |
+|---|---|---:|---:|---:|---:|
+| All rows, chronological (champion) | class weights | **0.1392** | **0.1461** | 33.0% | 23.7% |
+| Burst removed, chronological | none | 0.1344 | 0.1404 | 28.2% | 23.8% |
+| Burst removed, chronological | down 1:1 | 0.1176 | 0.1366 | 24.2% | 23.7% |
+| Burst removed, chronological | down 2:1 | 0.1272 | 0.1360 | 25.6% | 23.0% |
+| Burst removed, chronological | up 1:1 | 0.1333 | 0.1392 | 29.1% | 22.8% |
+| Burst removed, random | none | 0.1047 | 0.1284 | 38.9% | 20.0% |
+| Burst removed, random | down 1:1 | 0.0933 | 0.1002 | 23.6% | 19.9% |
+| Burst removed, random | down 2:1 | 0.0977 | 0.1101 | 26.9% | 19.9% |
+| Burst removed, random | up 1:1 | 0.1141 | 0.1238 | 38.0% | 20.2% |
+
+Findings:
+
+- **Random is worse even with the burst gone** (`0.100–0.128` vs `0.136–0.140`
+  chronological). "There is no burst, therefore random is fine" is empirically false.
+- **Rebalancing does not rescue it.** Downsampling loses data at every setting;
+  upsampling is the best alternative but still does not beat doing nothing
+  (`0.1392` vs `0.1404` on the clean chronological split).
+- The random burst-free run's 38.9% top-1% is 84 frauds out of 216 flagged, versus 75
+  for the champion — a 9-order difference that comes with worse PR-AUC and worse top-5%
+  (20.0% vs 23.7%). It is not a better model.
+- Why random is worse: with the burst gone, the remaining signal is dominated by
+  `users_per_device` / `users_per_ip`, which **accumulate over time**. A random test
+  includes early rows with sparse history, while production always scores with
+  accumulated history.
+
+---
+
 ## What this means
 
 1. **Resampling adds no information.** Downsampling throws away 65–77% of the training
@@ -107,7 +160,9 @@ test set:
 3. **On the production-like cohort, chronological wins.** Random-held-out non-burst
    PR-AUC is 0.105 (burst-trained) or 0.128 (burst removed), versus 0.1461 chronological.
    The random-without-burst model is competitive at the very top 1% (38.9% vs 33.0%,
-   within seed noise) but worse overall and at 5% (20.0% vs 23.7%).
+   within seed noise) but worse overall and at 5% (20.0% vs 23.7%). Removing the burst
+   and rebalancing does not change the ordering: the best clean run is burst-free
+   chronological + upsample at 0.1392, still below the champion.
 4. **Chronological does not mean "only old data".** It trains on 70% of history and tests
    on the most recent 15% — the closest available simulation of scoring tomorrow's
    orders. It is also the split the point-in-time feature design was built for.
@@ -119,6 +174,9 @@ test set:
 - **Keep the chronological split** for the headline result and for model selection.
 - **Do not add resampling** to the champion; it does not improve ranking and downsampling
   loses data.
+- **Do not delete burst rows from `features.csv`** (frozen at 151,112 rows). If a clean
+  robustness number is needed, report **burst-free chronological + upsample = 0.1392** as
+  a secondary column, not the headline.
 - If the course wants a random-holdout number, report it **with the burst share and the
   non-burst PR-AUC**, for example:
   > Random holdout PR-AUC 0.68, but 54% of test frauds are the one-second burst; on
@@ -134,5 +192,6 @@ python scripts/11_imbalance_split_study.py
 ```
 
 The script writes `data/processed/imbalance_split_study.csv` (git-ignored) and prints
-the tables above. The five-seed check is a separate run of the same functions with
+the tables above. It covers the `chronological_noburst` and `random_noburst` plans used
+in the combined table. The five-seed check is a separate run of the same functions with
 `seed` set to 42–46.
