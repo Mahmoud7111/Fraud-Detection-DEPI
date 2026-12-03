@@ -26,6 +26,7 @@ import streamlit as st  # noqa: E402
 from streamlit.errors import StreamlitAPIException  # noqa: E402
 
 from dashboard import analysis as an  # noqa: E402
+from dashboard import snapshot as snap  # noqa: E402
 from src.config import TRANSACTIONS_CLEAN, TRANSACTIONS_MERGED  # noqa: E402
 
 try:
@@ -55,6 +56,62 @@ def _source() -> Path | None:
 @st.cache_data(show_spinner="Loading transactions...")
 def load(path_str: str):
     return an.load_transactions(path_str)
+
+
+class _SnapshotAnalysis:
+    """Same interface as `dashboard.analysis`, served from the committed snapshot.
+
+    The deployed page has no `data/` directory, so it reads
+    `dashboard/output/snapshot.json` instead. Every table in it was produced by
+    the real analysis functions in `scripts/10_export_dashboard_snapshot.py`.
+    """
+
+    MIN_ORDERS = an.MIN_ORDERS
+
+    def __init__(self, payload: dict):
+        self.payload = payload
+        self.tables = payload["tables"]
+
+    def overview(self, _df=None) -> dict:
+        return self.payload["overview"]
+
+    def has(self, name: str) -> bool:
+        return name in self.tables
+
+    def _table(self, name: str):
+        if name not in self.tables:
+            raise KeyError(f"snapshot has no '{name}' table")
+        return self.tables[name].copy()
+
+    def by_category(self, _df, column: str):
+        return self._table(column)
+
+    def by_age(self, _df):
+        return self._table("age")
+
+    def by_purchase_value(self, _df):
+        return self._table("purchase_value")
+
+    def by_signup_gap(self, _df):
+        return self._table("signup_gap")
+
+    def by_hour(self, _df):
+        return self._table("hour")
+
+    def by_month(self, _df):
+        return self._table("month")
+
+    def by_device_sharing(self, _df):
+        return self._table("device_sharing")
+
+    def by_country(self, _df):
+        return self._table("country")
+
+    def by_flag(self, _df, column: str):
+        return self._table(column)
+
+    def by_cpi(self, _df):
+        return self._table("cpi")
 
 
 # --------------------------------------------------------------------------
@@ -107,7 +164,35 @@ def section(table, title: str, overall: float, x_title: str = "") -> None:
 # --------------------------------------------------------------------------
 # Model results (T6.1)
 # --------------------------------------------------------------------------
-def model_tab() -> None:
+def _snapshot_model(snapshot_model: dict) -> None:
+    """Render the T6.1 numbers stored in the snapshot (deployed page, no data/)."""
+    metrics = snapshot_model["metrics"]
+    threshold = float(snapshot_model["threshold"])
+
+    a, b, c, d = st.columns(4)
+    a.metric("PR-AUC", f"{metrics['pr_auc']:.3f}")
+    b.metric("Threshold", f"{threshold:.4f}")
+    c.metric("Flagged", f"{snapshot_model['flagged']:,}")
+    d.metric("Frauds caught", f"{snapshot_model['caught']:,} of {snapshot_model['frauds']:,}")
+
+    numeric = sorted((k, v) for k, v in metrics.items() if isinstance(v, (int, float)))
+    with st.expander("All metrics"):
+        st.dataframe(pd.DataFrame(numeric, columns=["metric", "value"]), hide_index=True)
+        for key in ("confusion", "frauds_in_top_k"):
+            if isinstance(metrics.get(key), dict):
+                st.markdown(f"**{key}**")
+                st.json(metrics[key])
+
+    left, right = st.columns(2)
+    with left:
+        st.markdown("**Flagged orders (highest risk first, top 20)**")
+        st.dataframe(pd.DataFrame(snapshot_model.get("flagged_rows", [])), hide_index=True)
+    with right:
+        st.markdown("**Missed frauds (highest scores, top 20)**")
+        st.dataframe(pd.DataFrame(snapshot_model.get("missed_rows", [])), hide_index=True)
+
+
+def model_tab(snapshot_model: dict | None = None) -> None:
     """Model results on the test set (T6.1). Needs models/ and data/processed/features.csv."""
     import json
 
@@ -122,6 +207,9 @@ def model_tab() -> None:
         "threshold based on this page. An order is flagged when its score is at or above the threshold."
     )
     if not (MODEL_PIPELINE.exists() and THRESHOLD_JSON.exists() and FEATURES_CSV.exists()):
+        if snapshot_model:
+            _snapshot_model(snapshot_model)
+            return
         st.info("No trained model yet. models/ and features.csv are needed for this tab.")
         return
 
@@ -180,19 +268,41 @@ st.title("Historical fraud dashboard")
 st.caption("Descriptive only: these rates describe past orders and are not model inputs.")
 
 source = _source()
-if source is None:
-    st.error(
-        "No data file found. Build data/interim/transactions_clean.csv "
-        "(run scripts/03_build_dataset.py) and reload this page."
-    )
-    st.stop()
+snapshot_model: dict = {}
 
-df = load(str(source))
-overall = an.overview(df)
+if source is not None:
+    df = load(str(source))
+    A = an
+    overall = an.overview(df)
+    data_label = source.name
+else:
+    payload = snap.load()
+    if payload is None:
+        st.error(
+            "No data file found and no dashboard snapshot. Build the data "
+            "(run scripts/03_build_dataset.py) or the snapshot "
+            "(run scripts/10_export_dashboard_snapshot.py), then reload this page."
+        )
+        st.stop()
+    df = None
+    A = _SnapshotAnalysis(payload)
+    overall = payload["overview"]
+    snapshot_model = payload.get("model") or {}
+    data_label = f"{payload.get('source') or 'snapshot'} (precomputed snapshot)"
+
 overall_rate = overall["fraud_rate"]
 
+
+def has_column(name: str) -> bool:
+    """True when this run has the column (live data) or the table (snapshot)."""
+    if df is not None:
+        # snapshot table name -> dataframe column name
+        return {"cpi": "cpi_score"}.get(name, name) in df.columns
+    return A.has(name)
+
+
 st.sidebar.markdown("**Data**")
-st.sidebar.write(source.name)
+st.sidebar.write(data_label)
 st.sidebar.write(f"{overall['orders']:,} orders")
 st.sidebar.write(f"{overall['first_purchase']:%Y-%m-%d} to {overall['last_purchase']:%Y-%m-%d}")
 
@@ -207,37 +317,37 @@ tab_customer, tab_age_value, tab_timing, tab_devices, tab_ip, tab_model = st.tab
 )
 
 with tab_customer:
-    section(an.by_category(df, "browser"), "Fraud rate by browser", overall_rate, "browser")
-    section(an.by_category(df, "source"), "Fraud rate by source", overall_rate, "source")
-    section(an.by_category(df, "sex"), "Fraud rate by sex", overall_rate, "sex")
+    section(A.by_category(df, "browser"), "Fraud rate by browser", overall_rate, "browser")
+    section(A.by_category(df, "source"), "Fraud rate by source", overall_rate, "source")
+    section(A.by_category(df, "sex"), "Fraud rate by sex", overall_rate, "sex")
 
 with tab_age_value:
-    section(an.by_age(df), "Fraud rate by age band", overall_rate, "age")
-    section(an.by_purchase_value(df), "Fraud rate by purchase value (equal-size bands)", overall_rate, "value")
+    section(A.by_age(df), "Fraud rate by age band", overall_rate, "age")
+    section(A.by_purchase_value(df), "Fraud rate by purchase value (equal-size bands)", overall_rate, "value")
 
 with tab_timing:
     st.info(
         "Orders where signup and purchase are within one second are all fraud in this dataset. "
         "Do not use the gap as a rule on its own."
     )
-    section(an.by_signup_gap(df), "Fraud rate by time from signup to purchase", overall_rate, "gap")
-    section(an.by_hour(df), "Fraud rate by hour of purchase", overall_rate, "hour")
-    section(an.by_month(df), "Fraud rate by month of purchase", overall_rate, "month")
+    section(A.by_signup_gap(df), "Fraud rate by time from signup to purchase", overall_rate, "gap")
+    section(A.by_hour(df), "Fraud rate by hour of purchase", overall_rate, "hour")
+    section(A.by_month(df), "Fraud rate by month of purchase", overall_rate, "month")
 
 with tab_devices:
-    section(an.by_device_sharing(df), "Fraud rate by number of users on the same device", overall_rate, "users")
+    section(A.by_device_sharing(df), "Fraud rate by number of users on the same device", overall_rate, "users")
 
 with tab_ip:
-    if "country" in df.columns:
-        section(an.by_country(df), "Fraud rate by country (top 15 by orders)", overall_rate, "country")
+    if has_column("country"):
+        section(A.by_country(df), "Fraud rate by country (top 15 by orders)", overall_rate, "country")
     else:
         st.info("Country data is only in the merged file (transactions_merged.csv). Build it to see this tab.")
-    if "proxy" in df.columns:
-        section(an.by_flag(df, "proxy"), "Fraud rate for proxy IPs", overall_rate, "proxy")
-    if "hosting" in df.columns:
-        section(an.by_flag(df, "hosting"), "Fraud rate for hosting / datacenter IPs", overall_rate, "hosting")
-    if "cpi_score" in df.columns:
-        section(an.by_cpi(df), "Fraud rate by country corruption score (CPI)", overall_rate, "CPI band")
+    if has_column("proxy"):
+        section(A.by_flag(df, "proxy"), "Fraud rate for proxy IPs", overall_rate, "proxy")
+    if has_column("hosting"):
+        section(A.by_flag(df, "hosting"), "Fraud rate for hosting / datacenter IPs", overall_rate, "hosting")
+    if has_column("cpi"):
+        section(A.by_cpi(df), "Fraud rate by country corruption score (CPI)", overall_rate, "CPI band")
 
 with tab_model:
-    model_tab()
+    model_tab(snapshot_model)

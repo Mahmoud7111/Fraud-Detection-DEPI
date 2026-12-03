@@ -2,7 +2,7 @@
 
 _DEPI Data Science final project. Working draft for the five developers. This file replaces the earlier `DEPI_Fraud_Project_Plan.md`, which assumed PostgreSQL in the data pipeline. It is built from the revised execution plan and the website proposal._
 
-> **Progress snapshot (2026-11-28):** statuses reflect deliverables verified in this working tree. Human approvals, instructor communications, PR merges, and task-board updates are not inferred.
+> **Progress snapshot (2026-12-03):** this is the original plan; the per-task status column is a historical snapshot. The live status is in [`Fraud Project - Simple Team Guide.md`](Fraud%20Project%20-%20Simple%20Team%20Guide.md) and the README deliverables tracker. Human approvals, instructor communications, PR merges, and task-board updates are not inferred.
 
 ---
 

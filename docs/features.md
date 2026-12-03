@@ -140,10 +140,6 @@ describe the artifact, not to predict with it.
 
 ## Open decisions
 
-- **D5:** Do `cpi_score` and IP features improve the model enough to keep?
-  Decided in Phase 5 (T5.3 ablation). Note: `cpi_score` shows no class separation at
-  all (legit median 64 vs fraud median 64), and `users_per_ip` is expected to fail.
-- **D6:** Can the app perform live IP lookup for scoring? Depends on T1.5.
-- **D7 (new):** Should the January-2015 burst be excluded from *reported* metrics?
-  Proposed: no — report both cohorts. Needs team confirmation before Phase 5
-  conclusions are drawn.
+- **D5 — resolved (kept):** all 19 features stay. The T5.3 ablation costs 0.0019 PR-AUC for the IP group, 0.0030 for CPI and 0.0062 for both; the point-in-time counts carry almost all the discrimination. See [Decision D5 in the model card](model_card.md#t53---dedicated-ip-and-cpi-ablation-validation-split).
+- **D6 — resolved (offline lookups):** the app does not call a live IP API at scoring time. It joins the saved lookup tables, which `models/*.csv.gz` bundles for deployment; unseen devices/IPs fall back to first-sighting counts of 1.
+- **D7 — resolved (report both):** do not exclude the January-2015 burst from the official metrics. `src/diagnostics.py` also reports the without-burst view, and the model card documents the split.

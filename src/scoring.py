@@ -51,6 +51,7 @@ from src.config import (
     INPUT_SPEC_JSON,
     IP_LOOKUP_CSV,
     MODEL_PIPELINE,
+    MODELS_DIR,
     THRESHOLD_JSON,
 )
 from src.features import (
@@ -157,11 +158,28 @@ def _to_flag_float(series: pd.Series) -> pd.Series:
     return pd.Series(text.map({"true": 1.0, "false": 0.0}), index=series.index, dtype="Float64")
 
 
+def _lookup_file(pipeline_path) -> Any:
+    """The pipeline lookup file when it exists, else the bundled copy in models/.
+
+    ``data/interim/`` is git-ignored, so a deployed checkout only has the slim
+    gzipped copies written by ``scripts/09_package_deploy.py``. Local runs keep
+    using the full pipeline files, so nothing changes offline.
+    """
+    if pipeline_path.exists():
+        return pipeline_path
+    bundled = MODELS_DIR / f"{pipeline_path.name}.gz"
+    return bundled if bundled.exists() else pipeline_path
+
+
 def _load_lookups():
     """The saved C2/C3 tables, or empty frames when they are not bundled yet."""
+    ip_lookup_path = _lookup_file(IP_LOOKUP_CSV)
+    cpi_path = _lookup_file(CPI_CSV)
+    country_map_path = _lookup_file(COUNTRY_MAP_CSV)
+
     lookup = pd.DataFrame(columns=["ip_int", "lookup_status", "proxy", "hosting"])
-    if IP_LOOKUP_CSV.exists():
-        table = pd.read_csv(IP_LOOKUP_CSV, low_memory=False)
+    if ip_lookup_path.exists():
+        table = pd.read_csv(ip_lookup_path, low_memory=False)
         if {"ip_int", "lookup_status", "proxy", "hosting"} <= set(table.columns):
             keep_cols = ["ip_int", "lookup_status", "proxy", "hosting"]
             if "country" in table.columns:
@@ -171,11 +189,11 @@ def _load_lookups():
             lookup["hosting"] = _to_flag_float(pd.Series(lookup["hosting"]))
     name_map = pd.DataFrame(columns=["geo_country", "cpi_country"])
     cpi = pd.DataFrame(columns=["country", "cpi_score"])
-    if COUNTRY_MAP_CSV.exists() and CPI_CSV.exists():
-        mapping = pd.read_csv(COUNTRY_MAP_CSV, dtype=str)
+    if country_map_path.exists() and cpi_path.exists():
+        mapping = pd.read_csv(country_map_path, dtype=str)
         if {"geo_country", "cpi_country"} <= set(mapping.columns):
             name_map = mapping[["geo_country", "cpi_country"]].copy()
-        table = pd.read_csv(CPI_CSV)
+        table = pd.read_csv(cpi_path)
         if {"country", "cpi_score"} <= set(table.columns):
             cpi = table[["country", "cpi_score"]].copy()
     return lookup, name_map, cpi

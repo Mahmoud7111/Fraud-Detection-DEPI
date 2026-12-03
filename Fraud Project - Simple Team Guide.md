@@ -47,7 +47,7 @@ Raw data ─► IP country lookup (A ✅) ─┐
 - ✅ T2.4–T2.6 — CPI scrape + country map + data sources doc
 - ✅ T3.1–T3.5 — Cleaned, merged, rebuilt dataset (0 rows dropped), cleaning log
 - ✅ T4.2–T4.4 — 19 point-in-time features, chronological split, `features.csv`
-- ✅ T4.8 — `src/evaluation.py`; 82/82 tests pass
+- ✅ T4.8 — `src/evaluation.py`; 114/114 tests pass
 - ✅ T4.1 — EDA notebook fully executed and reviewed (17/17 code cells, no errors)
 - ✅ T5.2 — Decision Tree experiment implemented and compared
 
@@ -59,7 +59,7 @@ Raw data ─► IP country lookup (A ✅) ─┐
 
 **Status:**
 - ✅ T2.3 — Static-vs-API comparison and match rates are documented in `docs/data_sources.md`
-- ⛔ T4.6 — Blocked until Dev E creates the dashboard; `dashboard/` currently contains only `.gitkeep`
+- ✅ T4.6 — Dashboard numbers re-checked: totals, fraud counts and every `fraud_rate` match `transactions_merged.csv`
 - ✅ T5.2 — KNN experiment implemented and compared
 - ✅ T5.3 — Full/checkout-only and dedicated IP/CPI ablations completed; D5 is resolved
 
@@ -97,21 +97,21 @@ _Remaining:_ confirm the T1.5 matrix with E. App UI work remains with Dev E.
 - ⏸ T7.1 — README needs final status/results update
 - ⏸ T7.4 — Final submission checklist remains open
 
-_Note:_ `src/evaluation.py` and its 8 focused tests are done ✅; the full suite has 82 passing tests.
+_Note:_ `src/evaluation.py` and its 8 focused tests are done ✅; the full suite has 114 passing tests.
 _Gets from:_ Dev A's `features.csv` (already ready).
-_Remaining:_ send the instructor questions, settle deployment scope, and complete final documentation/checklist. The SVM starter experiment is still incomplete.
+_Remaining:_ send the instructor questions, settle deployment scope, and complete final documentation/checklist.
 
 ---
 
 ### Dev E — Dashboard and app (interface + deploy)
 
 **Status:**
-- ⏸ T4.5 — Historical dashboard not started; `dashboard/` contains only `.gitkeep`
+- ✅ T4.5 — Historical dashboard: `dashboard/analysis.py`, `build_dashboard.py` (static HTML) and the Streamlit dashboard
 - 🟡 T1.5 — Matrix is documented; final confirmation with C remains
-- ⏸ T6.1 — Dashboard model metrics depend on T4.5 and are not started
-- ⏸ T6.3 (UI) — Order form, CSV upload, preview, and results interface not started
-- ⏸ T6.4 — App/dashboard deployment and external-device check not started
-- 🟡 T5.2 — SVM has a starter sample candidate; the experiment/sweep remains incomplete
+- ✅ T6.1 — Model-results tab in `dashboard/streamlit_dashboard.py` (PR-AUC, threshold, confusion, top-k)
+- ✅ T6.3 (UI) — Order form, CSV upload, preview, and results interface in `app/streamlit_app.py`
+- 🟡 T6.4 — Deployment prepared (`requirements.txt`, `models/` bundle, `dashboard/output/snapshot.json`); public URL and external-device check pending
+- ✅ T5.2 — SVM experiment defined and run on a 5k stratified sample (full data stalls Platt scaling)
 - ⏸ T7.3 — Slides and demo script not started
 
 _Files:_ `dashboard/`, `app/`.

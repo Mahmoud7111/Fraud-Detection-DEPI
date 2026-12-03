@@ -10,14 +10,15 @@
 - **Domain:** E-commerce Transaction Fraud Screening (DEPI Data Science Capstone).
 - **Core Goal:** Predict probability of fraud (`class` = 1) at order placement time to rank transactions for manual review.
 - **Stage Status:**
-  - **Stage A (Active — MUST FINISH):** End-to-end data pipeline, feature engineering, ML models, evaluation by review capacity, visual dashboard (`dashboard/`), and standalone order-scoring app (`app/`).
+  - **Stage A (Complete — human sign-offs and the external-device deploy check pending):** End-to-end data pipeline, feature engineering, ML models, evaluation by review capacity, visual dashboard (`dashboard/`), and standalone order-scoring app (`app/`).
   - **Stage B (Deferred):** Multi-tenant website with accounts, PostgreSQL, and auth. **DO NOT generate Stage B code** unless explicitly directed that Stage A is complete and approved.
-- **Data Pipeline State:** Phases 1–4 artifact pipeline is **built through `data/processed/features.csv` and `src/evaluation.py`** (collection, cleaning, merging, features, evaluation). Remaining Phase 4 items: final review of the executed `notebooks/04_eda_A.ipynb` draft, and dashboard tasks T4.5–T4.7.
+- **Data Pipeline State:** Phases 1–5 are built: collection, cleaning, merging, features, evaluation, five model families, model selection, dashboard, and scoring app. Human-only items remain: T1.3 contract sign-off, T1.4 instructor questions, T1.5 merchant matrix, T6.4 public deploy check, and T7.3 slides.
   - `data/interim/ip_lookup.csv` (143,510 unique IPs queried, 122,975 resolved)
   - `data/interim/cpi.csv` & `country_name_map.csv` (182 countries)
   - `data/processed/transactions_merged.csv` (151,112 rows)
   - `data/processed/features.csv` (151,112 rows × 19 point-in-time features)
-  - `tests/`: 61/61 tests passing.
+  - `models/` champion `hgb_lr0.05_l15_leaf50` (test PR-AUC 0.1461, threshold 0.511358)
+  - `tests/`: 114/114 tests passing.
 
 ---
 
@@ -73,7 +74,7 @@ To conserve context window and avoid hallucinations, do **not** read every file.
      ```bash
      pytest tests/ -v
      ```
-   - All 61 tests must pass.
+   - All 114 tests must pass.
 
 ---
 

@@ -1,0 +1,983 @@
+{
+ "source": "transactions_merged.csv",
+ "overview": {
+  "orders": 151112,
+  "frauds": 14151,
+  "fraud_rate": 0.09364577267192546,
+  "first_purchase": "2015-01-01T00:00:44+00:00",
+  "last_purchase": "2015-12-16T02:56:05+00:00",
+  "bad_timestamps": 0,
+  "country_rows": 129651,
+  "cpi_rows": 128107
+ },
+ "tables": {
+  "browser": [
+   {
+    "group": "Chrome",
+    "orders": 61432,
+    "frauds": 6069,
+    "fraud_rate": 0.09879216043755697,
+    "low_n": false
+   },
+   {
+    "group": "Firefox",
+    "orders": 24610,
+    "frauds": 2342,
+    "fraud_rate": 0.09516456724908574,
+    "low_n": false
+   },
+   {
+    "group": "Ie",
+    "orders": 36727,
+    "frauds": 3187,
+    "fraud_rate": 0.08677539684700629,
+    "low_n": false
+   },
+   {
+    "group": "Opera",
+    "orders": 3676,
+    "frauds": 328,
+    "fraud_rate": 0.08922742110990206,
+    "low_n": false
+   },
+   {
+    "group": "Safari",
+    "orders": 24667,
+    "frauds": 2225,
+    "fraud_rate": 0.09020148376373292,
+    "low_n": false
+   }
+  ],
+  "source": [
+   {
+    "group": "Ads",
+    "orders": 59881,
+    "frauds": 5513,
+    "fraud_rate": 0.09206593076267931,
+    "low_n": false
+   },
+   {
+    "group": "Direct",
+    "orders": 30616,
+    "frauds": 3226,
+    "fraud_rate": 0.10536974131173243,
+    "low_n": false
+   },
+   {
+    "group": "Seo",
+    "orders": 60615,
+    "frauds": 5412,
+    "fraud_rate": 0.08928483048750309,
+    "low_n": false
+   }
+  ],
+  "sex": [
+   {
+    "group": "F",
+    "orders": 62819,
+    "frauds": 5717,
+    "fraud_rate": 0.09100749773157803,
+    "low_n": false
+   },
+   {
+    "group": "M",
+    "orders": 88293,
+    "frauds": 8434,
+    "fraud_rate": 0.09552286138198951,
+    "low_n": false
+   }
+  ],
+  "age": [
+   {
+    "group": "under 25",
+    "orders": 26397,
+    "frauds": 2452,
+    "fraud_rate": 0.0928893434860022,
+    "low_n": false
+   },
+   {
+    "group": "25\u201334",
+    "orders": 61725,
+    "frauds": 5631,
+    "fraud_rate": 0.09122721749696233,
+    "low_n": false
+   },
+   {
+    "group": "35\u201344",
+    "orders": 47229,
+    "frauds": 4616,
+    "fraud_rate": 0.09773656016430583,
+    "low_n": false
+   },
+   {
+    "group": "45\u201354",
+    "orders": 14012,
+    "frauds": 1277,
+    "fraud_rate": 0.09113616899800171,
+    "low_n": false
+   },
+   {
+    "group": "55\u201364",
+    "orders": 1687,
+    "frauds": 172,
+    "fraud_rate": 0.1019561351511559,
+    "low_n": false
+   },
+   {
+    "group": "65+",
+    "orders": 62,
+    "frauds": 3,
+    "fraud_rate": 0.04838709677419355,
+    "low_n": false
+   }
+  ],
+  "purchase_value": [
+   {
+    "group": "9\u201316",
+    "orders": 20264,
+    "frauds": 1896,
+    "fraud_rate": 0.09356494275562574,
+    "low_n": false
+   },
+   {
+    "group": "16\u201322",
+    "orders": 17721,
+    "frauds": 1774,
+    "fraud_rate": 0.10010721742565318,
+    "low_n": false
+   },
+   {
+    "group": "22\u201328",
+    "orders": 18964,
+    "frauds": 1753,
+    "fraud_rate": 0.09243830415524151,
+    "low_n": false
+   },
+   {
+    "group": "28\u201335",
+    "orders": 21427,
+    "frauds": 1889,
+    "fraud_rate": 0.08815979838521491,
+    "low_n": false
+   },
+   {
+    "group": "35\u201341",
+    "orders": 17093,
+    "frauds": 1537,
+    "fraud_rate": 0.08991985023108875,
+    "low_n": false
+   },
+   {
+    "group": "41\u201349",
+    "orders": 19581,
+    "frauds": 1820,
+    "fraud_rate": 0.09294724477810122,
+    "low_n": false
+   },
+   {
+    "group": "49\u201359",
+    "orders": 17417,
+    "frauds": 1681,
+    "fraud_rate": 0.09651489923637825,
+    "low_n": false
+   },
+   {
+    "group": "59\u2013154",
+    "orders": 18645,
+    "frauds": 1801,
+    "fraud_rate": 0.09659426119603111,
+    "low_n": false
+   }
+  ],
+  "signup_gap": [
+   {
+    "group": "\u2264 1 second",
+    "orders": 7600,
+    "frauds": 7600,
+    "fraud_rate": 1.0,
+    "low_n": false
+   },
+   {
+    "group": "1 sec \u2013 1 hour",
+    "orders": 41,
+    "frauds": 4,
+    "fraud_rate": 0.0975609756097561,
+    "low_n": false
+   },
+   {
+    "group": "1 hour \u2013 1 day",
+    "orders": 1117,
+    "frauds": 44,
+    "fraud_rate": 0.03939122649955237,
+    "low_n": false
+   },
+   {
+    "group": "1 \u2013 7 days",
+    "orders": 7082,
+    "frauds": 316,
+    "fraud_rate": 0.04462016379553799,
+    "low_n": false
+   },
+   {
+    "group": "7 \u2013 30 days",
+    "orders": 27629,
+    "frauds": 1224,
+    "fraud_rate": 0.04430127764305621,
+    "low_n": false
+   },
+   {
+    "group": "> 30 days",
+    "orders": 107643,
+    "frauds": 4963,
+    "fraud_rate": 0.04610611001179826,
+    "low_n": false
+   }
+  ],
+  "hour": [
+   {
+    "group": "00",
+    "orders": 6186,
+    "frauds": 553,
+    "fraud_rate": 0.08939540898803751,
+    "low_n": false
+   },
+   {
+    "group": "01",
+    "orders": 6228,
+    "frauds": 560,
+    "fraud_rate": 0.0899165061014772,
+    "low_n": false
+   },
+   {
+    "group": "02",
+    "orders": 6338,
+    "frauds": 583,
+    "fraud_rate": 0.09198485326601452,
+    "low_n": false
+   },
+   {
+    "group": "03",
+    "orders": 6458,
+    "frauds": 614,
+    "fraud_rate": 0.09507587488386497,
+    "low_n": false
+   },
+   {
+    "group": "04",
+    "orders": 6050,
+    "frauds": 502,
+    "fraud_rate": 0.08297520661157025,
+    "low_n": false
+   },
+   {
+    "group": "05",
+    "orders": 6189,
+    "frauds": 556,
+    "fraud_rate": 0.08983680723864922,
+    "low_n": false
+   },
+   {
+    "group": "06",
+    "orders": 6380,
+    "frauds": 594,
+    "fraud_rate": 0.09310344827586207,
+    "low_n": false
+   },
+   {
+    "group": "07",
+    "orders": 6181,
+    "frauds": 545,
+    "fraud_rate": 0.08817343471930109,
+    "low_n": false
+   },
+   {
+    "group": "08",
+    "orders": 6387,
+    "frauds": 648,
+    "fraud_rate": 0.10145608266791921,
+    "low_n": false
+   },
+   {
+    "group": "09",
+    "orders": 6418,
+    "frauds": 679,
+    "fraud_rate": 0.10579619819258336,
+    "low_n": false
+   },
+   {
+    "group": "10",
+    "orders": 6100,
+    "frauds": 608,
+    "fraud_rate": 0.09967213114754099,
+    "low_n": false
+   },
+   {
+    "group": "11",
+    "orders": 6327,
+    "frauds": 564,
+    "fraud_rate": 0.08914177335229967,
+    "low_n": false
+   },
+   {
+    "group": "12",
+    "orders": 6403,
+    "frauds": 604,
+    "fraud_rate": 0.09433078244572857,
+    "low_n": false
+   },
+   {
+    "group": "13",
+    "orders": 6292,
+    "frauds": 571,
+    "fraud_rate": 0.09075015893197712,
+    "low_n": false
+   },
+   {
+    "group": "14",
+    "orders": 6355,
+    "frauds": 605,
+    "fraud_rate": 0.0952006294256491,
+    "low_n": false
+   },
+   {
+    "group": "15",
+    "orders": 6369,
+    "frauds": 631,
+    "fraud_rate": 0.09907363793374156,
+    "low_n": false
+   },
+   {
+    "group": "16",
+    "orders": 6309,
+    "frauds": 623,
+    "fraud_rate": 0.09874782057378348,
+    "low_n": false
+   },
+   {
+    "group": "17",
+    "orders": 6466,
+    "frauds": 695,
+    "fraud_rate": 0.10748530776368698,
+    "low_n": false
+   },
+   {
+    "group": "18",
+    "orders": 6252,
+    "frauds": 598,
+    "fraud_rate": 0.09564939219449776,
+    "low_n": false
+   },
+   {
+    "group": "19",
+    "orders": 6299,
+    "frauds": 610,
+    "fraud_rate": 0.09684076837593268,
+    "low_n": false
+   },
+   {
+    "group": "20",
+    "orders": 6221,
+    "frauds": 509,
+    "fraud_rate": 0.08181964314418903,
+    "low_n": false
+   },
+   {
+    "group": "21",
+    "orders": 6224,
+    "frauds": 567,
+    "fraud_rate": 0.09109897172236504,
+    "low_n": false
+   },
+   {
+    "group": "22",
+    "orders": 6358,
+    "frauds": 543,
+    "fraud_rate": 0.08540421516200063,
+    "low_n": false
+   },
+   {
+    "group": "23",
+    "orders": 6322,
+    "frauds": 589,
+    "fraud_rate": 0.09316671939259728,
+    "low_n": false
+   }
+  ],
+  "month": [
+   {
+    "group": "2015-01",
+    "orders": 10097,
+    "frauds": 7723,
+    "fraud_rate": 0.7648806576210756,
+    "low_n": false
+   },
+   {
+    "group": "2015-02",
+    "orders": 6449,
+    "frauds": 291,
+    "fraud_rate": 0.04512327492634517,
+    "low_n": false
+   },
+   {
+    "group": "2015-03",
+    "orders": 12090,
+    "frauds": 545,
+    "fraud_rate": 0.045078577336641855,
+    "low_n": false
+   },
+   {
+    "group": "2015-04",
+    "orders": 16551,
+    "frauds": 740,
+    "fraud_rate": 0.04471028940849495,
+    "low_n": false
+   },
+   {
+    "group": "2015-05",
+    "orders": 19364,
+    "frauds": 921,
+    "fraud_rate": 0.04756248708944433,
+    "low_n": false
+   },
+   {
+    "group": "2015-06",
+    "orders": 18908,
+    "frauds": 842,
+    "fraud_rate": 0.04453141527395811,
+    "low_n": false
+   },
+   {
+    "group": "2015-07",
+    "orders": 19507,
+    "frauds": 900,
+    "fraud_rate": 0.046137284051878814,
+    "low_n": false
+   },
+   {
+    "group": "2015-08",
+    "orders": 18662,
+    "frauds": 833,
+    "fraud_rate": 0.04463615903975994,
+    "low_n": false
+   },
+   {
+    "group": "2015-09",
+    "orders": 14347,
+    "frauds": 663,
+    "fraud_rate": 0.04621175158569736,
+    "low_n": false
+   },
+   {
+    "group": "2015-10",
+    "orders": 9815,
+    "frauds": 442,
+    "fraud_rate": 0.045033112582781455,
+    "low_n": false
+   },
+   {
+    "group": "2015-11",
+    "orders": 4743,
+    "frauds": 216,
+    "fraud_rate": 0.04554079696394687,
+    "low_n": false
+   },
+   {
+    "group": "2015-12",
+    "orders": 579,
+    "frauds": 35,
+    "fraud_rate": 0.06044905008635579,
+    "low_n": false
+   }
+  ],
+  "device_sharing": [
+   {
+    "group": "1 user",
+    "orders": 131781,
+    "frauds": 4010,
+    "fraud_rate": 0.030429272808675,
+    "low_n": false
+   },
+   {
+    "group": "2 users",
+    "orders": 10654,
+    "frauds": 2440,
+    "fraud_rate": 0.22902196358175334,
+    "low_n": false
+   },
+   {
+    "group": "3\u20135 users",
+    "orders": 351,
+    "frauds": 128,
+    "fraud_rate": 0.3646723646723647,
+    "low_n": false
+   },
+   {
+    "group": "6\u201310 users",
+    "orders": 2698,
+    "frauds": 2379,
+    "fraud_rate": 0.8817642698295033,
+    "low_n": false
+   },
+   {
+    "group": "11+ users",
+    "orders": 5628,
+    "frauds": 5194,
+    "fraud_rate": 0.9228855721393034,
+    "low_n": false
+   }
+  ],
+  "country": [
+   {
+    "group": "United States",
+    "orders": 52768,
+    "frauds": 5064,
+    "fraud_rate": 0.09596725288053366,
+    "low_n": false
+   },
+   {
+    "group": "China",
+    "orders": 12592,
+    "frauds": 1086,
+    "fraud_rate": 0.08624523506988564,
+    "low_n": false
+   },
+   {
+    "group": "Japan",
+    "orders": 7315,
+    "frauds": 699,
+    "fraud_rate": 0.09555707450444292,
+    "low_n": false
+   },
+   {
+    "group": "United Kingdom",
+    "orders": 4669,
+    "frauds": 471,
+    "fraud_rate": 0.10087813236239024,
+    "low_n": false
+   },
+   {
+    "group": "Germany",
+    "orders": 4378,
+    "frauds": 326,
+    "fraud_rate": 0.07446322521699406,
+    "low_n": false
+   },
+   {
+    "group": "South Korea",
+    "orders": 4354,
+    "frauds": 437,
+    "fraud_rate": 0.100367478180983,
+    "low_n": false
+   },
+   {
+    "group": "Canada",
+    "orders": 3664,
+    "frauds": 443,
+    "fraud_rate": 0.1209061135371179,
+    "low_n": false
+   },
+   {
+    "group": "France",
+    "orders": 3163,
+    "frauds": 321,
+    "fraud_rate": 0.10148593107809042,
+    "low_n": false
+   },
+   {
+    "group": "Brazil",
+    "orders": 3020,
+    "frauds": 286,
+    "fraud_rate": 0.09470198675496688,
+    "low_n": false
+   },
+   {
+    "group": "Italy",
+    "orders": 2127,
+    "frauds": 188,
+    "fraud_rate": 0.08838740009402915,
+    "low_n": false
+   },
+   {
+    "group": "Australia",
+    "orders": 2077,
+    "frauds": 181,
+    "fraud_rate": 0.08714492055849783,
+    "low_n": false
+   },
+   {
+    "group": "The Netherlands",
+    "orders": 1833,
+    "frauds": 173,
+    "fraud_rate": 0.09438079650845609,
+    "low_n": false
+   },
+   {
+    "group": "India",
+    "orders": 1644,
+    "frauds": 166,
+    "fraud_rate": 0.10097323600973236,
+    "low_n": false
+   },
+   {
+    "group": "Russia",
+    "orders": 1566,
+    "frauds": 123,
+    "fraud_rate": 0.07854406130268199,
+    "low_n": false
+   },
+   {
+    "group": "Taiwan",
+    "orders": 1438,
+    "frauds": 110,
+    "fraud_rate": 0.07649513212795549,
+    "low_n": false
+   },
+   {
+    "group": "Unknown (lookup failed)",
+    "orders": 21461,
+    "frauds": 1836,
+    "fraud_rate": 0.08555053352593076,
+    "low_n": false
+   }
+  ],
+  "proxy": [
+   {
+    "group": "no",
+    "orders": 150323,
+    "frauds": 14068,
+    "fraud_rate": 0.09358514665087844,
+    "low_n": false
+   },
+   {
+    "group": "yes",
+    "orders": 789,
+    "frauds": 83,
+    "fraud_rate": 0.10519645120405577,
+    "low_n": false
+   }
+  ],
+  "hosting": [
+   {
+    "group": "no",
+    "orders": 137294,
+    "frauds": 12940,
+    "fraud_rate": 0.0942502949873993,
+    "low_n": false
+   },
+   {
+    "group": "yes",
+    "orders": 13818,
+    "frauds": 1211,
+    "fraud_rate": 0.08763931104356636,
+    "low_n": false
+   }
+  ],
+  "cpi": [
+   {
+    "group": "0\u201329",
+    "orders": 3967,
+    "frauds": 383,
+    "fraud_rate": 0.09654650869674818,
+    "low_n": false
+   },
+   {
+    "group": "30\u201349",
+    "orders": 24496,
+    "frauds": 2186,
+    "fraud_rate": 0.08923905943827563,
+    "low_n": false
+   },
+   {
+    "group": "50\u201369",
+    "orders": 69533,
+    "frauds": 6623,
+    "fraud_rate": 0.09524973753469576,
+    "low_n": false
+   },
+   {
+    "group": "70+",
+    "orders": 30111,
+    "frauds": 2998,
+    "fraud_rate": 0.09956494304407028,
+    "low_n": false
+   },
+   {
+    "group": "No CPI score",
+    "orders": 23005,
+    "frauds": 1961,
+    "fraud_rate": 0.08524233862203869,
+    "low_n": false
+   }
+  ]
+ },
+ "model": {
+  "threshold": 0.5113581844493569,
+  "metrics": {
+   "precision": 0.22756410256410256,
+   "recall": 0.34332688588007737,
+   "f1": 0.2737085582112567,
+   "pr_auc": 0.14612294934193848,
+   "roc_auc": 0.6611353394765636,
+   "confusion": {
+    "tn": 20429,
+    "fp": 1205,
+    "fn": 679,
+    "tp": 355
+   },
+   "flagged_share": 0.06881948120698782,
+   "frauds_in_top_k": {
+    "10": 3,
+    "50": 17,
+    "100": 34
+   },
+   "threshold": 0.5113581844493569
+  },
+  "frauds": 1034,
+  "caught": 355,
+  "flagged": 1560,
+  "flagged_rows": [
+   {
+    "transaction_id": 127369,
+    "class": 0,
+    "risk_score": 0.8148595522402272,
+    "flagged": true
+   },
+   {
+    "transaction_id": 127508,
+    "class": 0,
+    "risk_score": 0.8108156142072236,
+    "flagged": true
+   },
+   {
+    "transaction_id": 90032,
+    "class": 0,
+    "risk_score": 0.8031641758239898,
+    "flagged": true
+   },
+   {
+    "transaction_id": 107256,
+    "class": 0,
+    "risk_score": 0.802603287753005,
+    "flagged": true
+   },
+   {
+    "transaction_id": 97099,
+    "class": 1,
+    "risk_score": 0.801001975831102,
+    "flagged": true
+   },
+   {
+    "transaction_id": 11558,
+    "class": 0,
+    "risk_score": 0.8006001335851601,
+    "flagged": true
+   },
+   {
+    "transaction_id": 117824,
+    "class": 1,
+    "risk_score": 0.7969941431492119,
+    "flagged": true
+   },
+   {
+    "transaction_id": 33861,
+    "class": 1,
+    "risk_score": 0.7954306420789166,
+    "flagged": true
+   },
+   {
+    "transaction_id": 53391,
+    "class": 0,
+    "risk_score": 0.7939152132941191,
+    "flagged": true
+   },
+   {
+    "transaction_id": 136874,
+    "class": 0,
+    "risk_score": 0.7936972087093096,
+    "flagged": true
+   },
+   {
+    "transaction_id": 148817,
+    "class": 0,
+    "risk_score": 0.7932586599721421,
+    "flagged": true
+   },
+   {
+    "transaction_id": 125584,
+    "class": 0,
+    "risk_score": 0.7927343326978064,
+    "flagged": true
+   },
+   {
+    "transaction_id": 77699,
+    "class": 0,
+    "risk_score": 0.7921485478465411,
+    "flagged": true
+   },
+   {
+    "transaction_id": 72558,
+    "class": 0,
+    "risk_score": 0.7890928792686525,
+    "flagged": true
+   },
+   {
+    "transaction_id": 100661,
+    "class": 0,
+    "risk_score": 0.7858157342744317,
+    "flagged": true
+   },
+   {
+    "transaction_id": 115969,
+    "class": 0,
+    "risk_score": 0.7855787380142369,
+    "flagged": true
+   },
+   {
+    "transaction_id": 21884,
+    "class": 1,
+    "risk_score": 0.7849479090766652,
+    "flagged": true
+   },
+   {
+    "transaction_id": 76684,
+    "class": 1,
+    "risk_score": 0.7845887435910759,
+    "flagged": true
+   },
+   {
+    "transaction_id": 17057,
+    "class": 0,
+    "risk_score": 0.7824677778419491,
+    "flagged": true
+   },
+   {
+    "transaction_id": 15977,
+    "class": 0,
+    "risk_score": 0.7812548271337301,
+    "flagged": true
+   }
+  ],
+  "missed_rows": [
+   {
+    "transaction_id": 78565,
+    "class": 1,
+    "risk_score": 0.5078491351542065,
+    "flagged": false
+   },
+   {
+    "transaction_id": 63080,
+    "class": 1,
+    "risk_score": 0.5041254627725834,
+    "flagged": false
+   },
+   {
+    "transaction_id": 99510,
+    "class": 1,
+    "risk_score": 0.5011074717323053,
+    "flagged": false
+   },
+   {
+    "transaction_id": 72270,
+    "class": 1,
+    "risk_score": 0.49363568460517665,
+    "flagged": false
+   },
+   {
+    "transaction_id": 83155,
+    "class": 1,
+    "risk_score": 0.49198496884275067,
+    "flagged": false
+   },
+   {
+    "transaction_id": 111430,
+    "class": 1,
+    "risk_score": 0.4516061954344681,
+    "flagged": false
+   },
+   {
+    "transaction_id": 115553,
+    "class": 1,
+    "risk_score": 0.4513684762536462,
+    "flagged": false
+   },
+   {
+    "transaction_id": 80463,
+    "class": 1,
+    "risk_score": 0.3523985723683382,
+    "flagged": false
+   },
+   {
+    "transaction_id": 85954,
+    "class": 1,
+    "risk_score": 0.3522035739097412,
+    "flagged": false
+   },
+   {
+    "transaction_id": 89701,
+    "class": 1,
+    "risk_score": 0.349429040551831,
+    "flagged": false
+   },
+   {
+    "transaction_id": 7738,
+    "class": 1,
+    "risk_score": 0.34186943788507884,
+    "flagged": false
+   },
+   {
+    "transaction_id": 136169,
+    "class": 1,
+    "risk_score": 0.33192191500880436,
+    "flagged": false
+   },
+   {
+    "transaction_id": 146126,
+    "class": 1,
+    "risk_score": 0.3296237560906877,
+    "flagged": false
+   },
+   {
+    "transaction_id": 48004,
+    "class": 1,
+    "risk_score": 0.32702109108567345,
+    "flagged": false
+   },
+   {
+    "transaction_id": 61909,
+    "class": 1,
+    "risk_score": 0.32699192659479737,
+    "flagged": false
+   },
+   {
+    "transaction_id": 16735,
+    "class": 1,
+    "risk_score": 0.3160607459135127,
+    "flagged": false
+   },
+   {
+    "transaction_id": 107728,
+    "class": 1,
+    "risk_score": 0.31411704661638856,
+    "flagged": false
+   },
+   {
+    "transaction_id": 113106,
+    "class": 1,
+    "risk_score": 0.31340991603857876,
+    "flagged": false
+   },
+   {
+    "transaction_id": 4440,
+    "class": 1,
+    "risk_score": 0.310274694326978,
+    "flagged": false
+   },
+   {
+    "transaction_id": 131638,
+    "class": 1,
+    "risk_score": 0.3096356999808738,
+    "flagged": false
+   }
+  ]
+ }
+}

@@ -7,6 +7,8 @@ Status: **data preparation complete and validated.** Three `Required` items rema
 none of which changes the dataset — they are two documentation corrections and one
 inference-path fix. See §13.
 
+> **Snapshot note (2026-12-03):** this audit was run on 2026-11-28. Its test counts (61) are the suite at that time; the current suite has 114 passing tests.
+
 ---
 
 ## 0. How this was verified
@@ -738,11 +740,11 @@ data/processed/transactions_merged.csv     151,112 × 24            (C4)
         ▼
 data/processed/features.csv                151,112 × 22 = 3 keys + 19 features  (C5)
         │
-        │  (future, not started) src/modeling/pipeline.load_splits()
+        │  src/modeling/pipeline.load_splits()
         │       drops transaction_id / class / split → 19 columns
         │       Pipeline(SimpleImputer(median) → StandardScaler → clf)  fit on train only
         ▼
-        (future) models/fraud_pipeline.joblib + input_spec.json + threshold.json (C6)
+        models/fraud_pipeline.joblib + input_spec.json + threshold.json (C6)
 ```
 
 Reproduction: `python scripts/03_build_dataset.py` → `python scripts/04_build_features.py` → `pytest tests/ -v`.
