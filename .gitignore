@@ -49,11 +49,12 @@ models/*.gz
 !models/cpi.csv.gz
 !models/country_name_map.csv.gz
 
-# ── Generated dashboard output (rebuilt by dashboard/build_dashboard.py) ──────
-# The tables are review notes; the HTML is committed because the deployed
-# dashboard serves this exact file.
+# ── Generated dashboard output ────────────────────────────────────────────────
+# historical_dashboard.html and tables/ are rebuilt by dashboard/build_dashboard.py.
+# snapshot.json IS committed: the deployed dashboard reads it because data/ is
+# not in the repository (scripts/10_export_dashboard_snapshot.py).
 dashboard/output/*
-!dashboard/output/historical_dashboard.html
+!dashboard/output/snapshot.json
 
 # ── Secrets and credentials ───────────────────────────────────────────────────
 *.pem

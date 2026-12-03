@@ -144,39 +144,38 @@ and Dev E the held-out metrics for the dashboard.
 
 ## Deployment (T6.4)
 
-The deployed app loads three things from `models/` that the local pipeline keeps in git-ignored
-folders: the trained pipeline, the threshold, and slim gzipped copies of the IP/CPI lookup tables.
-They are committed on purpose so a fresh clone can score orders without `data/`.
+One Streamlit app, `app/main.py`, with two pages: **Order Screening** and **Historical Dashboard**
+(which includes the T6.1 model-results tab).
+
+A deployed checkout has no `data/` directory, so three things are committed on purpose:
+
+| Committed file | Why |
+|---|---|
+| `models/fraud_pipeline.joblib`, `input_spec.json`, `threshold.json` | the app cannot score without them |
+| `models/*.csv.gz` (0.8 MB) | slim IP/CPI lookups, so IP features are not silently zeroed |
+| `dashboard/output/snapshot.json` (19 KB) | every chart and model number on the dashboard, precomputed |
 
 ```bash
-# 1. Write the slim lookup bundle into models/ (~0.8 MB instead of 13 MB of interim data)
-python scripts/09_package_deploy.py
+# Rebuild the committed artefacts whenever the data or the model changes
+python scripts/09_package_deploy.py            # slim lookup bundle  (~0.8 MB)
+python scripts/10_export_dashboard_snapshot.py # dashboard snapshot   (~19 KB)
 
-# 2. Build the dashboard HTML that the deployed dashboard serves
-python dashboard/build_dashboard.py
-
-# 3. Sanity-check the app locally
-streamlit run app/streamlit_app.py
+# Sanity-check locally
+streamlit run app/main.py
 ```
 
-`src.scoring` prefers `data/interim/<file>` and falls back to `models/<file>.gz`, so local runs and
-tests are unchanged.
+`src.scoring` prefers `data/interim/<file>` and falls back to `models/<file>.gz`, and the dashboard
+prefers the raw transactions and falls back to `snapshot.json`. Local runs and tests are unchanged;
+the deployed page shows the same figures.
 
 ### Streamlit Community Cloud
 
-Deploy both entry points from the same repository (two separate apps, same repo and branch):
+Create **one** app: repository, branch, main file path `app/main.py`. `requirements.txt` holds the
+pinned runtime dependencies and is installed automatically. No secrets or environment variables are
+needed.
 
-| App | Main file path |
-|---|---|
-| Order screening app | `app/streamlit_app.py` |
-| Historical dashboard | `dashboard/streamlit_dashboard.py` |
-
-`requirements.txt` contains the pinned runtime dependencies; Streamlit Cloud installs it
-automatically. No secrets or environment variables are needed — the model and lookups are in the
-repository.
-
-**Acceptance check (T6.4):** open both public URLs on a phone or another machine, score
-`app/sample_batch.csv`, and confirm scores are real numbers rather than the `0.500` placeholder.
+**Acceptance check (T6.4):** open the public URL on a phone or another machine, score
+`app/sample_batch.csv`, and confirm scores are real decimals rather than the `0.500` placeholder.
 The app shows a yellow banner when it cannot find a model, so a placeholder score can never be
 mistaken for a real one.
 
@@ -204,7 +203,7 @@ mistaken for a real one.
 |---|---|---|---|
 | T2.1 | Validate IPs, deduplicate → `unique_ips.csv` | **A** | ✅ Done — 143,510 unique IPs |
 | T2.2 | Resumable IP collector → `ip_lookup.csv` | **A** | ✅ Done — 122,975/143,510 unique IPs resolved (85.7%); 129,651 rows with country (85.8%); 736 proxy, 13,207 hosting IPs |
-| T2.3 | Compare static IP-country file vs API on a sample | **B** | ⏸ Not started |
+| T2.3 | Compare static IP-country file vs API on a sample | **B** | ✅ Done — 99.7% coverage, 81.2% exact, 89.2% alias-normalised (`docs/data_sources.md`) |
 | T2.4 | Scrape Wikipedia CPI table → `cpi.csv` | **A** | ✅ Done — 182 countries |
 | T2.5 | Country-name map + match-rate report | **A** | ✅ Done — 94.7% coverage (126/133) |
 | T2.6 | Source notes in `docs/data_sources.md` | **A** | ✅ Done — both IP and CPI sections filled |
@@ -223,13 +222,13 @@ mistaken for a real one.
 
 | Task | Description | Owner | Status |
 |---|---|---|---|
-| T4.1 | EDA notebook | **A** | 🟡 Executed draft — 11/11 code cells run; needs final review |
+| T4.1 | EDA notebook | **A** | ✅ Done — 17/17 code cells executed, no errors or warnings |
 | T4.2 | Feature definitions + `src/features.py` | **A** | ✅ Done — 19 features (temporal, demographic, IP, CPI, device/IP counts) |
 | T4.3 | Split strategy memo | **A** | ✅ Done — chronological 70/15/15; fraud rate shift documented |
-| T4.4 | Build `features.csv` and tests | **A** | ✅ Done — 151,112 rows × 19 features, 61/61 tests passing |
-| T4.5 | Historical dashboard draft | E | ⏸ Not started |
-| T4.6 | Check dashboard numbers | B | ⏸ Not started |
-| T4.7 | Evaluation plan | D | Draft documents metrics and threshold selection |
+| T4.4 | Build `features.csv` and tests | **A** | ✅ Done — 151,112 rows × 19 features; 114 tests passing |
+| T4.5 | Historical dashboard draft | E | ✅ Done — `dashboard/analysis.py`, `build_dashboard.py`, Streamlit dashboard |
+| T4.6 | Check dashboard numbers | B | ✅ Done — totals, fraud counts and every rate re-checked against `transactions_merged.csv` |
+| T4.7 | Evaluation plan | D | 🟡 Written and reconciled with the selected model; formal Gate G1 agreement not recorded |
 | T4.8 | `src/evaluation.py` and tests | **A** | ✅ Done — 8 evaluation tests passing |
 
 ### Phase 5 — Modeling (after Gate G1)
@@ -237,8 +236,8 @@ mistaken for a real one.
 | Task | Description | Owner | Status |
 |---|---|---|---|
 | T5.1 | Shared training harness | D | ✅ Done — `src/modeling/pipeline.py` (`ColumnTransformer` + MLflow) |
-| T5.2 | Five model experiments | A, B, C, D, E | ✅ Done (DT, LogReg, KNN, RF/HGB implemented; SVM stub on sample) |
-| T5.3 | Ablation (IP features, CPI) | **B** leads | 🔄 Full vs Checkout-only ablation in `scripts/05_train.py` & `docs/model_card.md`; IP/CPI ablations pending |
+| T5.2 | Five model experiments | A, B, C, D, E | ✅ Done — DT, LogReg, KNN, RF/HGB, XGBoost; SVM on a 5k stratified sample |
+| T5.3 | Ablation (IP features, CPI) | **B** leads | ✅ Done — full `0.1392`, no_ip `0.1374`, no_cpi `0.1363`, no_ip_no_cpi `0.1331`, no_counts `0.0485`, checkout_only `0.0473` (`scripts/06_ablation.py`) |
 | T5.4–5.6 | Select model, threshold, save package | D | ✅ Done — `models/fraud_pipeline.joblib` + `docs/model_card.md` |
 | T5.7–5.8 | `score_orders()` + parity test | **C** | ✅ Done — `src/scoring.py` + `tests/test_scoring_parity.py` |
 
@@ -257,6 +256,7 @@ Run the contract verification test suite at any time:
 ```bash
 pytest tests/ -v
 ```
+Currently **114 passing**.
 
 ---
 
