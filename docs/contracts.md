@@ -90,7 +90,7 @@ _Status: implementation-conformant as of 2026-11-28 (114/114 tests passing). Hum
 
 ## Sign-off
 
-**Automated conformance (2026-11-28):** `pytest tests/ -q` → **82 passed**. This proves the code matches the contracts; it does not replace a human review.
+**Automated conformance (2026-12-03):** `pytest tests/ -q` → **114 passed**. This proves the code matches the contracts; it does not replace a human review.
 
 ### Conformance evidence
 

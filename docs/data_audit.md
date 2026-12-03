@@ -7,6 +7,8 @@ Status: **data preparation complete and validated.** Three `Required` items rema
 none of which changes the dataset — they are two documentation corrections and one
 inference-path fix. See §13.
 
+> **Snapshot note (2026-12-03):** this audit was run on 2026-11-28. Its test counts (61) are the suite at that time; the current suite has 114 passing tests.
+
 ---
 
 ## 0. How this was verified
@@ -660,7 +662,7 @@ that is a property of the current file, not a guarantee from the code. Sorting b
 | Fit scope | imputer + scaler inside `Pipeline`, train-only |
 | Raw ID exclusion | 19/19 features verified free of IDs |
 | Feature documentation | 19/19 match `docs/features.md` |
-| Test suite | **114/114 passing** |
+| Test suite | **61/61 passing** |
 
 ---
 
