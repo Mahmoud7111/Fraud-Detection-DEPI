@@ -78,7 +78,11 @@ fraud-detection/
 │   ├── 02_scrape_cpi.py        # Scrape and parse CPI table; build country map
 │   ├── 03_build_dataset.py     # Clean data and merge IP + CPI sources
 │   ├── 04_build_features.py    # Compute point-in-time features & assign splits
-│   └── 05_train.py             # Run model experiments across all 5 families
+│   ├── 05_train.py             # Compare model families and save the champion
+│   ├── 06_ablation.py          # T5.3 IP/CPI ablation study
+│   ├── 07_reliable_improvement_study.py  # Robustness checks on candidate ideas
+│   ├── 09_package_deploy.py    # Slim gzipped lookups into models/ for deployment
+│   └── 10_export_dashboard_snapshot.py   # Precompute dashboard tables for deployment
 ├── src/
 │   ├── config.py               # Central paths, seed (42), and API parameters
 │   ├── common/                 # io.py (load_raw), ips.py (IP conversion utilities)
@@ -86,10 +90,14 @@ fraud-detection/
 │   ├── prep/                   # clean.py, merge.py
 │   ├── features.py             # Point-in-time feature extraction (Contract C5)
 │   ├── evaluation.py           # Standardized evaluation metrics (Contract C8)
-│   ├── modeling/               # pipeline.py (shared training harness & experiment runner)
+│   ├── modeling/               # pipeline.py + experiments/ (5 model families)
 │   └── scoring.py              # Live scoring interface for app (Contract C7)
-├── models/                     # Saved fraud_pipeline.joblib, input_spec.json, threshold.json
-├── dashboard/                  # Historical EDA and performance dashboard
+├── models/                     # Champion pipeline, input spec, threshold, *.csv.gz lookups
+├── dashboard/                  # Historical EDA dashboard (Streamlit + static HTML)
+│   ├── analysis.py             # Shared table builders
+│   ├── streamlit_dashboard.py  # Live page, falls back to the snapshot
+│   ├── snapshot.py             # Build/load dashboard/output/snapshot.json
+│   └── output/snapshot.json    # Committed deployment data (19 KB)
 ├── app/                        # Live prediction application (Stage A: CSV & single order)
 ├── tests/
 │   ├── fixtures/               # sample_transactions.csv (small committed test data)
@@ -97,13 +105,17 @@ fraud-detection/
 └── docs/                       # Project contracts, cleaning logs, feature definitions
     ├── contracts.md
     ├── cleaning_log.md
-    ├── features.md
     ├── data_sources.md
+    ├── data_audit.md
+    ├── features.md
+    ├── feature_availability.md
     ├── split_strategy.md
     ├── evaluation_plan.md
     ├── model_card.md
-    ├── feature_availability.md
-    └── instructor_answers.md
+    ├── preprocessing_guide.md
+    ├── project_flow.md
+    ├── instructor_answers.md
+    └── instructor_results_report.md
 ```
 
 ---
