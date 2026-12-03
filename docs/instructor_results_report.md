@@ -245,6 +245,6 @@ At the saved threshold (`0.5114`), `6.88%` of orders are flagged, precision is `
 
 ## 8. Questions for the Instructor
 
-1. **Accepting Honest Leak-Free Metrics:** Given that `Fraud_Data.csv` has no repeat customers (`151,112` unique `user_id`s) and a January-only bot burst, is **Test PR-AUC = 0.1461** (**3.2×** baseline, **8.0×** precision lift at 1% review, **5.4×** at 5% review) acceptable for Stage A as a **manual-review ranking tool**, rather than chasing inflated scores via random splits or future-leaking counts?
+1. **Accepting Honest Leak-Free Metrics:** Given that `Fraud_Data.csv` has no repeat customers (`151,112` unique `user_id`s) and a January-only bot burst, is **Test PR-AUC = 0.1461** (**3.2×** chance baseline, **7.2×** precision lift at 1% review, **5.2×** at 5% review) acceptable for Stage A as a **manual-review ranking tool**, rather than chasing inflated scores via random splits or future-leaking counts?
 2. **Threshold Policy:** Should our deployed app keep the max-F1 threshold (`0.5114`, flagging `6.88%` of orders), or should we set `--max-flagged-share 0.05` (or `0.01`) to match a fixed review-team capacity?
 3. **Stage B Scope:** Since `0.70+` recall requires repeat-customer order history, card/payment checks, and shipping-distance signals absent from `Fraud_Data.csv`, should Stage B focus on capturing those richer features in the multi-tenant database?
