@@ -23,11 +23,15 @@ if str(ROOT) not in sys.path:  # `streamlit run` only puts the script folder on 
 import pandas as pd  # noqa: E402
 import plotly.express as px  # noqa: E402
 import streamlit as st  # noqa: E402
+from streamlit.errors import StreamlitAPIException  # noqa: E402
 
 from dashboard import analysis as an  # noqa: E402
 from src.config import TRANSACTIONS_CLEAN, TRANSACTIONS_MERGED  # noqa: E402
 
-st.set_page_config(page_title="Historical fraud dashboard", page_icon="📊", layout="wide")
+try:
+    st.set_page_config(page_title="Historical fraud dashboard", page_icon="📊", layout="wide")
+except StreamlitAPIException:
+    pass
 
 BAR_COLOR = "#1f4e79"
 LIGHT_COLOR = "#9ecae1"  # groups with fewer than MIN_ORDERS orders
@@ -131,7 +135,7 @@ def model_tab() -> None:
     metrics = evaluate(y_test, scores, threshold=threshold)
 
     ids = pd.read_csv(FEATURES_CSV, usecols=["transaction_id", "split"])
-    test_ids = ids.loc[ids["split"] == "test", "transaction_id"].reset_index(drop=True)
+    test_ids = ids[ids["split"] == "test"]["transaction_id"].to_numpy()
     results = pd.DataFrame(
         {
             "transaction_id": test_ids,
@@ -141,9 +145,9 @@ def model_tab() -> None:
     )
     results["flagged"] = results["risk_score"] >= threshold
 
-    frauds = int(results["class"].sum())
-    caught = int(((results["class"] == 1) & results["flagged"]).sum())
-    flagged = int(results["flagged"].sum())
+    frauds = len(results[results["class"] == 1])
+    caught = len(results[(results["class"] == 1) & results["flagged"]])
+    flagged = len(results[results["flagged"]])
 
     a, b, c, d = st.columns(4)
     a.metric("PR-AUC", f"{metrics['pr_auc']:.3f}")
@@ -178,7 +182,7 @@ st.caption("Descriptive only: these rates describe past orders and are not model
 source = _source()
 if source is None:
     st.error(
-        "No data file found. Build data/processed/transactions_clean.csv "
+        "No data file found. Build data/interim/transactions_clean.csv "
         "(run scripts/03_build_dataset.py) and reload this page."
     )
     st.stop()
@@ -228,8 +232,10 @@ with tab_ip:
         section(an.by_country(df), "Fraud rate by country (top 15 by orders)", overall_rate, "country")
     else:
         st.info("Country data is only in the merged file (transactions_merged.csv). Build it to see this tab.")
-    if "is_proxy" in df.columns:
-        section(an.by_flag(df, "is_proxy"), "Fraud rate for proxy IPs", overall_rate, "proxy")
+    if "proxy" in df.columns:
+        section(an.by_flag(df, "proxy"), "Fraud rate for proxy IPs", overall_rate, "proxy")
+    if "hosting" in df.columns:
+        section(an.by_flag(df, "hosting"), "Fraud rate for hosting / datacenter IPs", overall_rate, "hosting")
     if "cpi_score" in df.columns:
         section(an.by_cpi(df), "Fraud rate by country corruption score (CPI)", overall_rate, "CPI band")
 
