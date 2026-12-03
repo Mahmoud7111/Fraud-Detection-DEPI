@@ -660,7 +660,7 @@ that is a property of the current file, not a guarantee from the code. Sorting b
 | Fit scope | imputer + scaler inside `Pipeline`, train-only |
 | Raw ID exclusion | 19/19 features verified free of IDs |
 | Feature documentation | 19/19 match `docs/features.md` |
-| Test suite | **61/61 passing** |
+| Test suite | **114/114 passing** |
 
 ---
 
@@ -738,11 +738,11 @@ data/processed/transactions_merged.csv     151,112 × 24            (C4)
         ▼
 data/processed/features.csv                151,112 × 22 = 3 keys + 19 features  (C5)
         │
-        │  (future, not started) src/modeling/pipeline.load_splits()
+        │  src/modeling/pipeline.load_splits()
         │       drops transaction_id / class / split → 19 columns
         │       Pipeline(SimpleImputer(median) → StandardScaler → clf)  fit on train only
         ▼
-        (future) models/fraud_pipeline.joblib + input_spec.json + threshold.json (C6)
+        models/fraud_pipeline.joblib + input_spec.json + threshold.json (C6)
 ```
 
 Reproduction: `python scripts/03_build_dataset.py` → `python scripts/04_build_features.py` → `pytest tests/ -v`.

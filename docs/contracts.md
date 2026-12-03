@@ -2,7 +2,7 @@
 
 _Owner: Dev A (driven by A for Task T1.3; formal sign-off by all five developers required before Gate G1)._
 _Version: 0.1 — in force for implementation (Phases 2–4 were built against it)._
-_Status: implementation-conformant as of 2026-11-28 (82/82 tests passing). Human sign-off is still required — see the table at the end._
+_Status: implementation-conformant as of 2026-11-28 (114/114 tests passing). Human sign-off is still required — see the table at the end._
 
 ---
 

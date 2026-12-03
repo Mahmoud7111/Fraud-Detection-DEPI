@@ -1,6 +1,6 @@
 # Evaluation Plan
 
-_Owner: Dev D (Task T4.7). Agreed by all before Phase 5 starts (Gate G1)._
+_Owner: Dev D (Task T4.7). Formal Gate G1 sign-off is not recorded._
 _Last updated: 2026-11-28 — reconciled with the saved Stage A model and the T5.3 ablation._
 
 ---

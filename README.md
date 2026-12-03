@@ -2,7 +2,9 @@
 
 An end-to-end DEPI Data Science capstone project for detecting potentially fraudulent e-commerce purchases at the moment of order placement. The project combines transaction data, IP geolocation, country risk data, exploratory analysis, machine learning pipelines, a visual dashboard, and a deployable application.
 
-> **Project status:** In progress — Phases 1–4 pipeline complete through `features.csv` (19 point-in-time features, 61/61 tests passing). Modeling (Phase 5) is gated on G1; dashboard and app not started. See deliverables table below.
+> **Project status:** Stage A complete — pipeline, five model families, evaluation, historical dashboard and scoring app are built and tested (**114 tests passing**). Selected model: histogram gradient boosting, held-out test **PR-AUC 0.1461** at threshold `0.5114`.
+>
+> **Read the score correctly:** `0.1461` is the information limit of this dataset, not a bug. At 1% review capacity the model is 7.2× better than random; at 5%, 5.2×. See [Results at a glance](#results-at-a-glance) and the [instructor results report](docs/instructor_results_report.md) (Section 7).
 
 ---
 
@@ -14,6 +16,29 @@ Identify purchases that should be screened or reviewed before order fulfillment 
 - **Target:** `class` (`1` = fraud, `0` = legitimate)
 - **Primary Success Metric:** PR-AUC (Precision-Recall AUC) and Review Capacity (frauds caught in top-k orders, e.g. top 10, 50, 100)
 - **Decision Principle:** The review threshold is chosen on **validation data only** based on the merchant's operational review capacity.
+
+---
+
+## Results at a Glance
+
+Held-out test set: **22,668 orders**, 1,034 frauds (4.56%).
+
+| Metric | Value |
+|---|---|
+| PR-AUC | **0.1461** (random baseline ≈ 0.046; 3.2×) |
+| ROC-AUC | 0.6611 |
+| Precision / recall / F1 at threshold `0.5114` | 0.2276 / 0.3433 / 0.2737 |
+| Orders flagged | 1,560 (6.88%) |
+| Frauds caught | 355 of 1,034 (34.3%) |
+| Top-100 ranked orders | 34 frauds |
+
+| Review capacity | Precision | Lift vs random | Frauds caught |
+|---|---|---|---|
+| Top 1% (227 orders) | 33.0% | 7.2× | 75 |
+| Top 5% (1,133 orders) | 23.7% | 5.2× | 268 |
+| Top 100 ranked | 34.0% | 7.5× | 34 |
+
+**Why the PR-AUC is low.** 64.7% of test frauds sit on devices seen exactly once. For those orders the model has no shared-device history, and their ROC-AUC is 0.52 — close to random. A perfect device-count split with random ranking inside each group would score PR-AUC ≈ 0.125; the champion scores 0.1461, so it already extracts signal beyond that split. The remaining headroom needs new information about new-device orders, not a better model on these 19 features. Full evidence: [instructor results report, Section 7](docs/instructor_results_report.md).
 
 ---
 
@@ -122,7 +147,7 @@ python scripts/02_scrape_cpi.py            # ✅ done — 182 countries, 94.7% m
 python scripts/03_build_dataset.py         # ✅ done — 151,112 rows, 84.8% CPI matched
 
 # 4. Generate point-in-time features with chronological train/valid/test split
-python scripts/04_build_features.py        # ✅ done — 151,112 rows × 19 features; 61/61 tests passing
+python scripts/04_build_features.py        # ✅ done — 151,112 rows × 19 features; 114/114 tests passing
 
 # 5. Compare model families, evaluate the selected model, and save it
 python scripts/05_train.py                 # ⏸ after gate G1
@@ -231,7 +256,7 @@ mistaken for a real one.
 | T4.7 | Evaluation plan | D | 🟡 Written and reconciled with the selected model; formal Gate G1 agreement not recorded |
 | T4.8 | `src/evaluation.py` and tests | **A** | ✅ Done — 8 evaluation tests passing |
 
-### Phase 5 — Modeling (after Gate G1)
+### Phase 5 — Modeling
 
 | Task | Description | Owner | Status |
 |---|---|---|---|
@@ -245,7 +270,7 @@ mistaken for a real one.
 
 | Task | Status |
 |---|---|
-| T6.3 App (order form + CSV upload) | ✅ Done — `app/streamlit_app.py` |
+| T6.3 App (order form + CSV upload) | ✅ Done — `app/main.py` (navigation) + `app/streamlit_app.py` (screening page) |
 | T6.4 Deployment | 🟡 Repo prepared — `requirements.txt`, `models/` bundle, `scripts/09_package_deploy.py`; public Streamlit Cloud URL and external-device check pending |
 | T4.5 Historical dashboard | ✅ Done — `dashboard/build_dashboard.py` → standalone HTML |
 | Slides and final report | ⏸ Slides pending; `docs/instructor_results_report.md` written |
