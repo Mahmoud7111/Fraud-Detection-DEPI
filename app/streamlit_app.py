@@ -23,12 +23,16 @@ if str(ROOT) not in sys.path:  # `streamlit run` only puts app/ on the path
 
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
+from streamlit.errors import StreamlitAPIException  # noqa: E402
 
 from app import runner  # noqa: E402
 from app.validation import REQUIRED_ORDER_COLUMNS  # noqa: E402
 from src.features import BROWSER_LEVELS, SEX_LEVELS, SOURCE_LEVELS  # noqa: E402
 
-st.set_page_config(page_title="Fraud screening", page_icon="🔎", layout="wide")
+try:
+    st.set_page_config(page_title="Fraud screening", page_icon="🔎", layout="wide")
+except StreamlitAPIException:
+    pass
 
 _RESULT_CONFIG = {"risk_score": st.column_config.NumberColumn("risk_score", format="%.3f")}
 
@@ -107,7 +111,7 @@ def _batch_tab() -> None:
         return
 
     problems = runner.describe_problems(orders)
-    blocked = int(problems["blocks_scoring"].sum()) if len(problems) else 0
+    blocked = len(problems[problems["blocks_scoring"]]) if len(problems) else 0
     a, b, c = st.columns(3)
     a.metric("Rows", f"{len(orders):,}")
     b.metric("Ready to score", f"{len(orders) - blocked:,}")
