@@ -38,7 +38,7 @@ _DEPI Data Science final project. Working draft for the five developers. This fi
 |D2|Is the website (with accounts) acceptable as the deployed application, and is a simpler app enough?|**Open.** Ask the instructor|Phase 1 (T1.4)|
 |D3|Website stack|**Open.** Suggested default: FastAPI backend + React frontend + SQLAlchemy (SQLite in development, PostgreSQL when deployed). Alternatives: Streamlit (no real accounts), MongoDB instead of SQL|Start of Stage B (W1)|
 |D4|Train/test split|**Decided:** chronological 70/15/15 (see `docs/split_strategy.md`)|Done — 2026-11-17|
-|D5|Do IP and CPI features go into the final model?|**Resolved by T5.3:** retain IP and CPI; ablations show a small positive lift, with point-in-time counts carrying most of the signal|Done|
+|D5b|Do IP and CPI features go into the final model?|**Resolved by T5.3:** retain IP and CPI; ablations show a small positive lift, with point-in-time counts carrying most of the signal|Done|
 |D6|Live IP lookup when scoring new orders|**Resolved for Stage A:** scoring uses saved lookup/CPI data; no live API request is made at scoring time|Done|
 |D7|Modeling gate date (when Course 9 is taught)|**Open.** Fill in: ____|As soon as the schedule is known|
 |D8|Review threshold and target precision|**Resolved:** threshold 0.511358 selected by maximum validation F1; the proposed precision ≥ 0.50 target was not met|T5.4|
@@ -210,7 +210,7 @@ Phase 5 modeling has proceeded. The workspace contains the required features, sp
 |---|---|---|---|---|---|
 |T5.1|Shared harness: preprocessing pipeline (fitted on train only), one `run_experiment()` function that trains, evaluates with `evaluate()`, and logs to MLflow. Baselines: majority class and logistic regression|D|✅ Done — shared harness implemented|G1, T4.4, T4.8|`src/modeling/pipeline.py`|
 |T5.2|One model family each: **A** decision tree, **B** KNN, **C** random forest or gradient boosting, **D** logistic regression tuning, **E** SVM on a documented sample|A, B, C, D, E|🟡 Partial — DT, KNN, RF/GBM, and Logistic Regression implemented/compared; SVM remains a starter candidate|T5.1|`src/modeling/experiments/<model>.py`, MLflow runs|
-|T5.3|Ablation: same model with and without IP features AND with and without CPI|**B** leads (A assists)|✅ Done — full/checkout-only and dedicated IP/CPI ablations documented; D5 resolved|T5.2|Results table (settles D5)|
+|T5.3|Ablation: same model with and without IP features AND with and without CPI|**B** leads (A assists)|✅ Done — full/checkout-only and dedicated IP/CPI ablations documented; D5b resolved|T5.2|Results table (settles D5b)|
 |T5.4|Select model; choose the threshold on **validation** data|D with team|✅ Done — selected model and threshold recorded in model card|T5.2, T5.3|Decision recorded in `docs/model_card.md`|
 |T5.5|One evaluation on the **test** set, plus limitations|D|✅ Done — held-out results and limitations documented|T5.4|`docs/model_card.md`|
 |T5.6|Save the model package|D|✅ Done — pipeline, input specification, and threshold saved|T5.4|`models/` (C6)|

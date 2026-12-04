@@ -121,10 +121,10 @@ The bottleneck is not the model. On the chronological test set:
 
 | Test group | Rows | Frauds | Fraud rate | Model PR-AUC | Model ROC |
 |---|---:|---:|---:|---:|---:|
-| New device (`users_per_device == 1`) | 21,075 | 669 (64.7%) | 3.17% | 0.0353 | 0.5205 |
-| Shared device (`users_per_device >= 2`) | 1,593 | 365 (35.3%) | 22.91% | 0.2760 | 0.5572 |
+| New device (`users_per_device == 1`) | 21,075 | 669 of 1,034 (64.7%) | 3.17% | 0.0353 | 0.5205 |
+| Shared device (`users_per_device >= 2`) | 1,593 | 365 of 1,034 (35.3%) | 22.91% | 0.2760 | 0.5572 |
 
-Two thirds of the frauds look statistically identical to legitimate orders in the 19
+Nearly two thirds of the frauds (64.7%) look statistically identical to legitimate orders in the 19
 columns: same price, age, browser, source and country score, with no prior device or IP
 history. No amount of hyperparameter search can separate rows that carry the same
 information. Genuine gains require data the dataset does not have (card BIN/issuer, 3DS,

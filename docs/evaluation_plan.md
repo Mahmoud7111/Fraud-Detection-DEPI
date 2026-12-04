@@ -75,7 +75,7 @@ The dedicated ablation holds the champion fixed and removes one feature group at
 
 - **Validation split only.** The test split is reserved for T5.5.
 - Reproduce with `python scripts/06_ablation.py`; every configuration is logged as `ablation_<configuration>`.
-- **Decision D5:** keep the IP and CPI groups (small but positive: −0.0019 and −0.0030 PR-AUC when removed, −0.0062 when both are removed). The point-in-time counts are essential: removing them collapses validation PR-AUC to 0.0485, essentially the baseline. Full table in `docs/model_card.md`.
+- **Decision D5b:** keep the IP and CPI groups (small but positive: −0.0019 and −0.0030 PR-AUC when removed, −0.0062 when both are removed). The point-in-time counts are essential: removing them collapses validation PR-AUC to 0.0485, essentially the baseline. Full table in `docs/model_card.md`.
 
 ---
 

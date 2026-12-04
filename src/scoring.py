@@ -90,6 +90,14 @@ MERGED_SCHEMA_COLUMNS = [
     "class", "split",
 ]
 
+# Raw merchant fields accepted by the raw-order path (the app's upload schema).
+# A batch that has neither these nor the full engineered feature set is a
+# programming error, not a bad row, so it is rejected loudly.
+RAW_ORDER_INPUTS = [
+    "user_id", "signup_time", "purchase_time", "purchase_value", "device_id",
+    "source", "browser", "sex", "age", "ip_address",
+]
+
 
 def _load_model():
     """Lazy-load the pipeline and threshold from disk."""
@@ -437,6 +445,17 @@ def score_orders(
 
     fast_mask = np.zeros(n, dtype=bool)   # rows that already carry the features
     has_all_feature_cols = all(column in orders.columns for column in feature_cols)
+    if n and not has_all_feature_cols:
+        # Neither a complete feature table nor raw merchant fields: nothing can
+        # be built, and guessing (reindex -> NaN) would return a confident
+        # number from imputed constants. Reject the batch instead.
+        if not (set(orders.columns) & set(RAW_ORDER_INPUTS)):
+            raise ValueError(
+                "score_orders() needs either all engineered feature columns "
+                f"({', '.join(feature_cols)}) or raw order fields "
+                f"({', '.join(RAW_ORDER_INPUTS)}). "
+                f"Received columns: {', '.join(map(str, orders.columns))}"
+            )
     if has_all_feature_cols:
         for position in range(n):
             row = orders.iloc[position]
@@ -484,6 +503,15 @@ def score_orders(
                 for local in ok_local:
                     problems[int(slow_positions[local])] = f"feature building failed: {exc}"
                 features = None
+            if features is not None:
+                # build_features() must produce every column the model expects.
+                # Never let a reindex turn a missing engineered column into NaN.
+                missing = [c for c in feature_cols if c not in features.columns]
+                if missing:
+                    message = "feature building did not produce: " + ", ".join(missing)
+                    for local in ok_local:
+                        problems[int(slow_positions[local])] = message
+                    features = None
             if features is not None:
                 batch_features = features.tail(len(good)).reset_index(drop=True)
                 values = batch_features.reindex(columns=feature_cols)

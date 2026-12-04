@@ -84,3 +84,65 @@ class TestScoreOrdersContract:
         result = score_orders(_make_orders())
         top = result["risk_score"][result["rank"] == 1].iloc[0]
         assert top == result["risk_score"].max()
+
+
+class TestFeatureConstructionGuard:
+    """R3: build features from raw fields, or fail loudly — never reindex to NaN."""
+
+    def _patch(self, score=0.6):
+        sc._pipeline = _mock_pipeline(np.array([score]))  # pyright: ignore[reportPrivateUsage]
+        sc._threshold = 0.5  # pyright: ignore[reportPrivateUsage]
+        sc._spec = {  # pyright: ignore[reportPrivateUsage]
+            c: "float" for c in sc.MODEL_FEATURE_COLUMNS
+        }
+
+    @staticmethod
+    def _empty_lookups():
+        return dict(
+            ip_lookup=pd.DataFrame(),
+            country_map=pd.DataFrame(),
+            cpi=pd.DataFrame(),
+        )
+
+    @staticmethod
+    def _raw_orders():
+        return pd.DataFrame({
+            "order_ref":      ["ORD-1"],
+            "user_id":        [101],
+            "signup_time":    ["2015-03-01 08:00:00"],
+            "purchase_time":  ["2015-03-01 14:30:05"],
+            "purchase_value": [34],
+            "device_id":      ["DEV-A"],
+            "source":         ["SEO"],
+            "browser":        ["Chrome"],
+            "sex":            ["M"],
+            "age":            [30],
+            "ip_address":     ["203.0.113.9"],
+        })
+
+    def test_raw_orders_are_scored_by_building_features(self):
+        self._patch(score=0.6)
+        result = score_orders(self._raw_orders(), **self._empty_lookups())
+        assert (result["error"] == "").all()
+        assert result["risk_score"].notna().all()
+        assert result["risk_score"].iloc[0] == pytest.approx(0.6)
+
+    def test_foreign_frame_raises_a_clear_error(self):
+        self._patch()
+        with pytest.raises(ValueError, match="engineered feature columns"):
+            score_orders(pd.DataFrame({"foo": [1, 2]}), **self._empty_lookups())
+
+    def test_partial_features_without_raw_fields_are_errors_not_silent_scores(self):
+        # Three feature columns, no identifiers: the old code would reindex the
+        # other 16 to NaN and score from imputed constants. It must not.
+        self._patch()
+        orders = pd.DataFrame({
+            "purchase_value": [10.0],
+            "age": [30],
+            "hour_of_day": [5],
+        })
+        result = score_orders(orders, **self._empty_lookups())
+        assert len(result) == 1
+        assert str(result["error"].iloc[0]) != ""
+        assert pd.isna(result["risk_score"].iloc[0])
+        assert not bool(result["review_flag"].iloc[0])

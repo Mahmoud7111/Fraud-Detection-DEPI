@@ -684,7 +684,7 @@ that is a property of the current file, not a guarantee from the code. Sorting b
 | **D2** | Split sort has no tie-break | §11.3; 433 duplicate timestamps | sort by `["purchase_time", "transaction_id"]` |
 | **D3** | `parse_dates` without `utc=True` | §11.4 | add `utc=True` |
 | **D4** | Geo features are a 2026 snapshot | §7 | record the availability caveat in the model card |
-| **D5** | `users_per_ip` expected to fail the planned ablation | §6.4: 142,699/142,701 clean rows have value 1 | document the expectation before the ablation runs |
+| **D5a** | `users_per_ip` expected to fail the planned ablation | §6.4: 142,699/142,701 clean rows have value 1 | document the expectation before the ablation runs |
 | **D6** | Count features are traffic counts, not multi-account abuse | §5.4: `user_id` unique per row | redocument in `features.md` / feature-availability matrix |
 | **D7** | Unknown geo coded as "not proxy" | §11.4; 21,461 rows | document, or use a nullable flag |
 

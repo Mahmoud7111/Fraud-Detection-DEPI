@@ -140,6 +140,6 @@ describe the artifact, not to predict with it.
 
 ## Open decisions
 
-- **D5 — resolved (kept):** all 19 features stay. The T5.3 ablation costs 0.0019 PR-AUC for the IP group, 0.0030 for CPI and 0.0062 for both; the point-in-time counts carry almost all the discrimination. See [Decision D5 in the model card](model_card.md#t53---dedicated-ip-and-cpi-ablation-validation-split).
+- **D5b — resolved (kept):** all 19 features stay. The T5.3 ablation costs 0.0019 PR-AUC for the IP group, 0.0030 for CPI and 0.0062 for both; the point-in-time counts carry almost all the discrimination. See [Decision D5b in the model card](model_card.md#t53---dedicated-ip-and-cpi-ablation-validation-split).
 - **D6 — resolved (offline lookups):** the app does not call a live IP API at scoring time. It joins the saved lookup tables, which `models/*.csv.gz` bundles for deployment; unseen devices/IPs fall back to first-sighting counts of 1.
 - **D7 — resolved (report both):** do not exclude the January-2015 burst from the official metrics. `src/diagnostics.py` also reports the without-burst view, and the model card documents the split.

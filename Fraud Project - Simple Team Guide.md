@@ -61,7 +61,7 @@ Raw data ─► IP country lookup (A ✅) ─┐
 - ✅ T2.3 — Static-vs-API comparison and match rates are documented in `docs/data_sources.md`
 - ✅ T4.6 — Dashboard numbers re-checked: totals, fraud counts and every `fraud_rate` match `transactions_merged.csv`
 - ✅ T5.2 — KNN experiment implemented and compared
-- ✅ T5.3 — Full/checkout-only and dedicated IP/CPI ablations completed; D5 is resolved
+- ✅ T5.3 — Full/checkout-only and dedicated IP/CPI ablations completed; D5b is resolved
 
 _Files:_ `docs/data_sources.md` (T2.3), review comments on E's future dashboard PR (T4.6), `src/modeling/experiments/knn.py` (T5.2), and `scripts/06_ablation.py` (T5.3).
 _Gets from:_ Dev A's `ip_lookup.csv` and `features.csv` — already ready.
@@ -163,6 +163,6 @@ Naming: `NN_topic_<initial>.ipynb` → e.g. `04_eda_A.ipynb`, `05_model_B.ipynb`
 - D2: Is the website acceptable as the deployed app? (ask the instructor — T1.4)
 - D7: When was Course 9 modeling taught? Record the date; modeling has proceeded, but the schedule is not recorded here.
 - D3: Website stack (decide at start of Stage B)
-- D5: ✅ Resolved by T5.3 — keep IP/CPI (small positive lift); point-in-time counts carry most of the signal.
+- D5b: ✅ Resolved by T5.3 — keep IP/CPI (small positive lift); point-in-time counts carry most of the signal.
 - D6: ✅ Resolved for Stage A — scoring uses saved lookup/CPI tables; no live API request.
 - D8: ✅ Resolved — threshold 0.511358 selected by maximum validation F1.
