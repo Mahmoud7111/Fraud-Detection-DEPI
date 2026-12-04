@@ -2,9 +2,9 @@
 
 An end-to-end DEPI Data Science capstone project for detecting potentially fraudulent e-commerce purchases at the moment of order placement. The project combines transaction data, IP geolocation, country risk data, exploratory analysis, machine learning pipelines, a visual dashboard, and a deployable application.
 
-> **Project status:** Stage A complete — pipeline, five model families, evaluation, historical dashboard and scoring app are built and tested (**114 tests passing**). Selected model: histogram gradient boosting, held-out test **PR-AUC 0.1461** at threshold `0.5114`.
+> **Project status:** Stage A complete — pipeline, five model families, evaluation, historical dashboard and scoring app are built and tested (**131 tests passing**). Selected model: histogram gradient boosting, held-out test **PR-AUC 0.1461** at threshold `0.5114`.
 >
-> **Read the score correctly:** `0.1461` is the information limit of this dataset, not a bug. At 1% review capacity the model is 7.2× better than random; at 5%, 5.2×. See [Results at a glance](#results-at-a-glance) and the [instructor results report](docs/instructor_results_report.md) (Section 7).
+> **Read the score correctly:** `0.1461` is the information limit of this dataset, not a bug. At 1% review capacity the model is 7.2× better than random; at 5%, 5.2×. See [Results at a glance](#results-at-a-glance), the [instructor summary](docs/instructor_summary.md), and the [experiments log](docs/experiments_log.md) for every study that led here.
 
 ---
 
@@ -35,10 +35,12 @@ Held-out test set: **22,668 orders**, 1,034 frauds (4.56%).
 | Review capacity | Precision | Lift vs random | Frauds caught |
 |---|---|---|---|
 | Top 1% (227 orders) | 33.0% | 7.2× | 75 |
-| Top 5% (1,133 orders) | 23.7% | 5.2× | 268 |
+| Top 5% (1,134 orders) | 23.7% | 5.2× | 269 |
 | Top 100 ranked | 34.0% | 7.5× | 34 |
 
 **Why the PR-AUC is low.** 64.7% of test frauds sit on devices seen exactly once. For those orders the model has no shared-device history, and their ROC-AUC is 0.52 — close to random. A perfect device-count split with random ranking inside each group would score PR-AUC ≈ 0.125; the champion scores 0.1461, so it already extracts signal beyond that split. The remaining headroom needs new information about new-device orders, not a better model on these 19 features. Full evidence: [instructor results report, Section 7](docs/instructor_results_report.md).
+
+**What the score is worth in practice.** At the saved threshold the queue is 6.88% of orders and catches 355 frauds. A cost table with editable review cost and missed-fraud loss is in the [instructor summary](docs/instructor_summary.md) §5; the cohort policy and Stage B data list are in §3 and §6. Every experiment behind these numbers — including the ones that did **not** work — is recorded in the [experiments log](docs/experiments_log.md).
 
 ---
 
@@ -82,7 +84,16 @@ fraud-detection/
 │   ├── 06_ablation.py          # T5.3 IP/CPI ablation study
 │   ├── 07_reliable_improvement_study.py  # Robustness checks on candidate ideas
 │   ├── 09_package_deploy.py    # Slim gzipped lookups into models/ for deployment
-│   └── 10_export_dashboard_snapshot.py   # Precompute dashboard tables for deployment
+│   ├── 10_export_dashboard_snapshot.py   # Precompute dashboard tables for deployment
+│   ├── 11_imbalance_split_study.py       # Resampling and random-split study
+│   ├── 12_exhaustive_search.py           # 47-configuration model/feature sweep
+│   ├── 13_seed_check_top_candidates.py   # Seed stability of the top candidates
+│   ├── 14_ip_cpi_diagnostics.py          # IP/CPI merge diagnosis
+│   ├── 15_two_track_policy.py            # Known-device vs new-device policy
+│   ├── 15a_device_gap_diagnostic.py      # Device recurrence time gaps
+│   ├── 15_lookahead_counts.py            # Review-time lookahead experiment
+│   ├── 16_instructor_summary.py          # One-page computed summary
+│   └── 17_experiments_log.py             # Builds docs/experiments_log.md
 ├── src/
 │   ├── config.py               # Central paths, seed (42), and API parameters
 │   ├── common/                 # io.py (load_raw), ips.py (IP conversion utilities)
@@ -115,7 +126,15 @@ fraud-detection/
     ├── preprocessing_guide.md
     ├── project_flow.md
     ├── instructor_answers.md
-    └── instructor_results_report.md
+    ├── instructor_results_report.md
+    ├── instructor_summary.md        # one-page business summary (computed)
+    ├── experiments_log.md           # every experiment and its result
+    ├── imbalance_split_study.md
+    ├── improvement_search.md
+    ├── ip_cpi_diagnostics.md
+    ├── two_track_policy.md
+    ├── device_gap_diagnostic.md
+    └── lookahead_study.md
 ```
 
 ---
@@ -159,10 +178,10 @@ python scripts/02_scrape_cpi.py            # ✅ done — 182 countries, 94.7% m
 python scripts/03_build_dataset.py         # ✅ done — 151,112 rows, 84.8% CPI matched
 
 # 4. Generate point-in-time features with chronological train/valid/test split
-python scripts/04_build_features.py        # ✅ done — 151,112 rows × 19 features; 114/114 tests passing
+python scripts/04_build_features.py        # ✅ done — 151,112 rows × 19 features; 131/131 tests passing
 
 # 5. Compare model families, evaluate the selected model, and save it
-python scripts/05_train.py                 # ⏸ after gate G1
+python scripts/05_train.py                 # ✅ done — champion saved to models/ (G1 sign-off still pending)
 ```
 
 ### Train and hand off the model
@@ -262,7 +281,7 @@ mistaken for a real one.
 | T4.1 | EDA notebook | **A** | ✅ Done — 17/17 code cells executed, no errors or warnings |
 | T4.2 | Feature definitions + `src/features.py` | **A** | ✅ Done — 19 features (temporal, demographic, IP, CPI, device/IP counts) |
 | T4.3 | Split strategy memo | **A** | ✅ Done — chronological 70/15/15; fraud rate shift documented |
-| T4.4 | Build `features.csv` and tests | **A** | ✅ Done — 151,112 rows × 19 features; 114 tests passing |
+| T4.4 | Build `features.csv` and tests | **A** | ✅ Done — 151,112 rows × 19 features; 131 tests passing |
 | T4.5 | Historical dashboard draft | E | ✅ Done — `dashboard/analysis.py`, `build_dashboard.py`, Streamlit dashboard |
 | T4.6 | Check dashboard numbers | B | ✅ Done — totals, fraud counts and every rate re-checked against `transactions_merged.csv` |
 | T4.7 | Evaluation plan | D | 🟡 Written and reconciled with the selected model; formal Gate G1 agreement not recorded |
@@ -293,7 +312,7 @@ Run the contract verification test suite at any time:
 ```bash
 pytest tests/ -v
 ```
-Currently **114 passing**.
+Currently **131 passing**.
 
 ---
 

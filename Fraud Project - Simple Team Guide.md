@@ -47,7 +47,7 @@ Raw data ─► IP country lookup (A ✅) ─┐
 - ✅ T2.4–T2.6 — CPI scrape + country map + data sources doc
 - ✅ T3.1–T3.5 — Cleaned, merged, rebuilt dataset (0 rows dropped), cleaning log
 - ✅ T4.2–T4.4 — 19 point-in-time features, chronological split, `features.csv`
-- ✅ T4.8 — `src/evaluation.py`; 114/114 tests pass
+- ✅ T4.8 — `src/evaluation.py`; 131/131 tests pass
 - ✅ T4.1 — EDA notebook fully executed and reviewed (17/17 code cells, no errors)
 - ✅ T5.2 — Decision Tree experiment implemented and compared
 
@@ -97,7 +97,7 @@ _Remaining:_ confirm the T1.5 matrix with E. App UI work remains with Dev E.
 - ⏸ T7.1 — README needs final status/results update
 - ⏸ T7.4 — Final submission checklist remains open
 
-_Note:_ `src/evaluation.py` and its 8 focused tests are done ✅; the full suite has 114 passing tests.
+_Note:_ `src/evaluation.py` and its 8 focused tests are done ✅; the full suite has 131 passing tests.
 _Gets from:_ Dev A's `features.csv` (already ready).
 _Remaining:_ send the instructor questions, settle deployment scope, and complete final documentation/checklist.
 

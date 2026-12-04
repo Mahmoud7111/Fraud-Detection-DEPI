@@ -75,6 +75,8 @@ same assignment function as the feature generation script.
 
 Source: the `selected_model` run in MLflow (threshold `0.511358`, logged 2026-11-28). The test split was scored once, after the threshold was fixed on validation.
 
+Operating points and cost: top 1% of ranked orders = **33.0% precision (7.2× random)**, top 5% = **23.7% (5.2×)**; a cost table with editable parameters is in `docs/instructor_summary.md` §5. Every experiment that led to this model, including the negative ones, is recorded in `docs/experiments_log.md`.
+
 ---
 
 ## Presentation Story: Full (19 Features) vs. Checkout-Only (12 Features)

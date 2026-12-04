@@ -232,7 +232,7 @@ A merchant does not review 22,668 orders; it reviews the top few hundred. The mo
 |---|---:|---:|---:|---:|
 | Review top 0.5% (113 orders) | 33.6% | 7.4× | 3.7% | 38 |
 | Review top 1% (227 orders) | **33.0%** | **7.2×** | 7.3% | 75 |
-| Review top 5% (1,133 orders) | **23.7%** | **5.2×** | 25.9% | 268 |
+| Review top 5% (1,134 orders) | **23.7%** | **5.2×** | 25.9% | 269 |
 | Review top 10% (2,267 orders) | 17.4% | 3.8× | 38.1% | 394 |
 | Top 100 ranked | 34.0% | 7.5× | 3.3% | 34 |
 | Top 1,000 ranked | 24.9% | 5.5× | 24.1% | 249 |
