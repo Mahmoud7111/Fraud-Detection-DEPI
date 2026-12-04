@@ -11,8 +11,8 @@
 >
 > **Your score is not broken.** Most fraud orders in this dataset look exactly like normal orders, so `0.1461` is the **ceiling of this dataset**, not a pipeline bug.
 >
-> - **65% of test frauds are on a brand-new device.** In that group the fraud rate is **3.17%**, and every feature (price, age, browser, country, etc.) is statistically identical between fraud and normal. The model scores **0.035** there — almost random — and that is expected.
-> - **The other 35% (shared devices) is where the model works:** **22.9%** fraud, PR-AUC **0.276**.
+> - **64.7% of test frauds are on a brand-new device (669 of 1,034).** In that group the fraud rate is **3.17%**, and every feature (price, age, browser, country, etc.) is statistically identical between fraud and normal. The model scores **0.035** there — almost random — and that is expected.
+> - **The other 35.3% (shared devices, 365 of 1,034) is where the model works:** **22.9%** fraud, PR-AUC **0.276**.
 > - **Every legitimate fix was tested** (XGBoost, burst weighting, 10 behavioral features, extra features, ensembles, refit, tuning). All moved the result by **≤0.003** — inside random noise.
 > - **There is no code fix left with this data.** A materially higher score needs new data (card checks, repeat-customer history, shipping address) — that is **Stage B**.
 >
@@ -173,7 +173,7 @@ After seeing `Test PR-AUC = 0.1461`, we tested **3 ideas** (without overwriting 
    - Logistic Regression only draws **one straight line** — the 7,600 January bots pulled its line in the wrong direction. Tree models like `HistGradientBoosting` already isolate the January bots in one separate branch without hurting other branches.
 2. **Why neither `XGBoost` nor the 10 new features broke `~0.14`:**
    - Across 3 different months, the 10 new features averaged `0.1170` vs `0.1167` (`+0.0003` — pure noise).
-   - **Root Cause:** ~70% of real frauds in `Valid` and `Test` are **first-time orders on brand-new devices (`users_per_device == 1`)** where all new behavioral clues are empty (`last_1h = 0`, `last_seen = NaN`) and the price (`$35`), age (`33`), browser, and country score (`64`) are identical to normal customers. Without credit-card checks or repeat-customer history, **no model** can separate identical orders without leaking future data.
+   - **Root Cause:** 67.9% of Valid+Test frauds (71.2% on valid, 64.7% on test) are **first-time orders on brand-new devices (`users_per_device == 1`)** where all new behavioral clues are empty (`last_1h = 0`, `last_seen = NaN`) and the price (`$35`), age (`33`), browser, and country score (`64`) are identical to normal customers. Without credit-card checks or repeat-customer history, **no model** can separate identical orders without leaking future data.
 3. **Final Decision:** Keep Contract C5 clean at **19 features** and keep **`hgb_lr0.05_l15_leaf50`** as our Stage A model.
 
 ---
@@ -186,11 +186,11 @@ The right question is not "can we push PR-AUC higher?" but "how much signal is a
 
 | Test group | Rows | Frauds | Fraud rate | Model PR-AUC | Model ROC |
 |---|---:|---:|---:|---:|---:|
-| New device (`users_per_device == 1`) | 21,075 | 669 (64.7%) | 3.17% | **0.0353** | 0.5205 |
-| Shared device (`users_per_device >= 2`) | 1,593 | 365 (34.5%) | 22.91% | **0.2760** | 0.5572 |
+| New device (`users_per_device == 1`) | 21,075 | 669 of 1,034 (64.7%) | 3.17% | **0.0353** | 0.5205 |
+| Shared device (`users_per_device >= 2`) | 1,593 | 365 of 1,034 (35.3%) | 22.91% | **0.2760** | 0.5572 |
 | All test | 22,668 | 1,034 | 4.56% | **0.1461** | 0.6611 |
 
-For the 65% of frauds on a brand-new device, the model is essentially random (`0.0353` vs `0.0317` base; ROC `0.5205`). Every univariate signal inside that group is flat — purchase value, age, sex, source, browser, CPI score, proxy/hosting, hour, and signup gap all sit at roughly 3.2–3.5% fraud. Those orders are statistically indistinguishable from legitimate orders using the columns this dataset provides.
+For the 64.7% of frauds on a brand-new device, the model is essentially random (`0.0353` vs `0.0317` base; ROC `0.5205`). Every univariate signal inside that group is flat — purchase value, age, sex, source, browser, CPI score, proxy/hosting, hour, and signup gap all sit at roughly 3.2–3.5% fraud. Those orders are statistically indistinguishable from legitimate orders using the columns this dataset provides.
 
 The shared-device group is where the model works: 22.9% fraud and PR-AUC `0.2760`. That is exactly what `users_per_device` / `users_per_ip` measure.
 
@@ -232,7 +232,7 @@ A merchant does not review 22,668 orders; it reviews the top few hundred. The mo
 |---|---:|---:|---:|---:|
 | Review top 0.5% (113 orders) | 33.6% | 7.4× | 3.7% | 38 |
 | Review top 1% (227 orders) | **33.0%** | **7.2×** | 7.3% | 75 |
-| Review top 5% (1,133 orders) | **23.7%** | **5.2×** | 25.9% | 268 |
+| Review top 5% (1,134 orders) | **23.7%** | **5.2×** | 25.9% | 269 |
 | Review top 10% (2,267 orders) | 17.4% | 3.8× | 38.1% | 394 |
 | Top 100 ranked | 34.0% | 7.5× | 3.3% | 34 |
 | Top 1,000 ranked | 24.9% | 5.5× | 24.1% | 249 |

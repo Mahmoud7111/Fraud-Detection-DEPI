@@ -51,3 +51,20 @@ _Owner: Dev A (Task T4.3); reviewed by Dev D._
 | Random seed | 42 (from `src/config.py`) |
 | Decided by | Dev A (bootstrap); reviewed by Dev D |
 | Date | 2026-11-17 |
+
+---
+
+## Follow-up check (2026-12-03)
+
+Instructor feedback suggested trying resampling and a random split. Both were tested on
+the champion by `scripts/11_imbalance_split_study.py`; full tables are in
+[`imbalance_split_study.md`](imbalance_split_study.md).
+
+- Resampling did not improve PR-AUC: downsampling `0.137–0.140`, upsampling
+  `0.143–0.146`, versus `0.1461` for the champion's class weights (`0.1481` mean across
+  five seeds).
+- A random split reported `0.6823` PR-AUC, but **54% of its test frauds were the
+  January-2015 one-second burst**. On non-burst orders it scored `0.105` (`0.128` with
+  the burst removed), below the chronological `0.1461`.
+
+**Decision D4 is unchanged: keep the chronological split.**

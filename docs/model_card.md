@@ -75,6 +75,8 @@ same assignment function as the feature generation script.
 
 Source: the `selected_model` run in MLflow (threshold `0.511358`, logged 2026-11-28). The test split was scored once, after the threshold was fixed on validation.
 
+Operating points and cost: top 1% of ranked orders = **33.0% precision (7.2× random)**, top 5% = **23.7% (5.2×)**; a cost table with editable parameters is in `docs/instructor_summary.md` §5. Every experiment that led to this model, including the negative ones, is recorded in `docs/experiments_log.md`.
+
 ---
 
 ## Presentation Story: Full (19 Features) vs. Checkout-Only (12 Features)
@@ -115,7 +117,7 @@ The table above changes several feature groups at once. This study holds the cha
 | no_counts | 17 | 0.0485 | -0.0907 | 0.5102 | 0.0000 | 0.0000 | 0.0000 | 0.00% | 0/4/4 |
 | checkout_only | 12 | 0.0473 | -0.0920 | 0.5050 | 0.0000 | 0.0000 | 0.0000 | 0.00% | 0/0/4 |
 
-**Decision D5 — keep IP and CPI.** Removing the IP group costs 0.0019 PR-AUC, removing CPI costs 0.0030, and removing both costs 0.0062. The signs are consistent and the combined loss is roughly the sum of the parts, so both sources add a small but positive signal. They are also available at checkout (an IP lookup and a stored annual CPI table), so the cost of keeping them is low. The differences are small enough that they should be described as marginal, not decisive.
+**Decision D5b — keep IP and CPI.** Removing the IP group costs 0.0019 PR-AUC, removing CPI costs 0.0030, and removing both costs 0.0062. The signs are consistent and the combined loss is roughly the sum of the parts, so both sources add a small but positive signal. They are also available at checkout (an IP lookup and a stored annual CPI table), so the cost of keeping them is low. The differences are small enough that they should be described as marginal, not decisive.
 
 **The counts are the model.** Removing `users_per_device` and `users_per_ip` collapses validation PR-AUC from 0.1392 to 0.0485 — essentially the majority-class baseline (0.0459) and 0.0907 below the full model. The 12-feature checkout-only configuration reproduces the same collapse (0.0473). This is the quantitative confirmation of the presentation story: the point-in-time shared-device/IP counts carry almost all of the out-of-sample discrimination, while the external IP/CPI sources contribute a modest increment.
 

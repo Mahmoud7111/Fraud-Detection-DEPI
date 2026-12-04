@@ -47,7 +47,7 @@ Raw data ─► IP country lookup (A ✅) ─┐
 - ✅ T2.4–T2.6 — CPI scrape + country map + data sources doc
 - ✅ T3.1–T3.5 — Cleaned, merged, rebuilt dataset (0 rows dropped), cleaning log
 - ✅ T4.2–T4.4 — 19 point-in-time features, chronological split, `features.csv`
-- ✅ T4.8 — `src/evaluation.py`; 114/114 tests pass
+- ✅ T4.8 — `src/evaluation.py`; 131/131 tests pass
 - ✅ T4.1 — EDA notebook fully executed and reviewed (17/17 code cells, no errors)
 - ✅ T5.2 — Decision Tree experiment implemented and compared
 
@@ -61,7 +61,7 @@ Raw data ─► IP country lookup (A ✅) ─┐
 - ✅ T2.3 — Static-vs-API comparison and match rates are documented in `docs/data_sources.md`
 - ✅ T4.6 — Dashboard numbers re-checked: totals, fraud counts and every `fraud_rate` match `transactions_merged.csv`
 - ✅ T5.2 — KNN experiment implemented and compared
-- ✅ T5.3 — Full/checkout-only and dedicated IP/CPI ablations completed; D5 is resolved
+- ✅ T5.3 — Full/checkout-only and dedicated IP/CPI ablations completed; D5b is resolved
 
 _Files:_ `docs/data_sources.md` (T2.3), review comments on E's future dashboard PR (T4.6), `src/modeling/experiments/knn.py` (T5.2), and `scripts/06_ablation.py` (T5.3).
 _Gets from:_ Dev A's `ip_lookup.csv` and `features.csv` — already ready.
@@ -97,7 +97,7 @@ _Remaining:_ confirm the T1.5 matrix with E. App UI work remains with Dev E.
 - ⏸ T7.1 — README needs final status/results update
 - ⏸ T7.4 — Final submission checklist remains open
 
-_Note:_ `src/evaluation.py` and its 8 focused tests are done ✅; the full suite has 114 passing tests.
+_Note:_ `src/evaluation.py` and its 8 focused tests are done ✅; the full suite has 131 passing tests.
 _Gets from:_ Dev A's `features.csv` (already ready).
 _Remaining:_ send the instructor questions, settle deployment scope, and complete final documentation/checklist.
 
@@ -163,6 +163,6 @@ Naming: `NN_topic_<initial>.ipynb` → e.g. `04_eda_A.ipynb`, `05_model_B.ipynb`
 - D2: Is the website acceptable as the deployed app? (ask the instructor — T1.4)
 - D7: When was Course 9 modeling taught? Record the date; modeling has proceeded, but the schedule is not recorded here.
 - D3: Website stack (decide at start of Stage B)
-- D5: ✅ Resolved by T5.3 — keep IP/CPI (small positive lift); point-in-time counts carry most of the signal.
+- D5b: ✅ Resolved by T5.3 — keep IP/CPI (small positive lift); point-in-time counts carry most of the signal.
 - D6: ✅ Resolved for Stage A — scoring uses saved lookup/CPI tables; no live API request.
 - D8: ✅ Resolved — threshold 0.511358 selected by maximum validation F1.
