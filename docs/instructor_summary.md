@@ -27,7 +27,7 @@ business metric, not PR-AUC alone.
 | Precision in top 5% (1,134 orders) | **23.72%** | 23.65% |
 | Lift over random at top 5% | **5.2×** | 5.2× |
 | Frauds in top 10 / 50 / 100 | **3 / 17 / 34** | 3 / 17 / 34 |
-| Orders flagged at 0.511358 | 1,559 (6.88%) | 1,559 (6.88%) |
+| Orders flagged at 0.511358 | 1,560 (6.88%) | 1,560 (6.88%) |
 | Precision / recall at threshold | 22.76% / 34.33% | 22.76% / 34.43% |
 | F1 at threshold | 0.2737 | 0.2740 |
 
@@ -141,21 +141,21 @@ formula is transparent.
 |---|---:|---:|---:|---:|
 | Top 1% of ranked orders | 227 | 75 | $+13,865 | $66 |
 | Top 5% of ranked orders | 1,134 | 269 | $+48,130 | $47 |
-| Saved threshold 0.511358 | 1,559 | 355 | $+63,205 | $46 |
+| Saved threshold 0.511358 | 1,560 | 355 | $+63,200 | $46 |
 
 **Sensitivity** (net benefit in USD; break-even review cost in parentheses):
 
 | Review cost C | Missed-fraud loss L | Top 1% | Top 5% | Threshold queue |
 |---:|---:|---:|---:|---:|
-| $2 | $100 | +7,046 (break-even $33) | +24,632 (break-even $24) | +32,382 (break-even $23) |
-| $2 | $200 | +14,546 (break-even $66) | +51,532 (break-even $47) | +67,882 (break-even $46) |
-| $2 | $500 | +37,046 (break-even $165) | +132,232 (break-even $119) | +174,382 (break-even $114) |
-| $5 | $100 | +6,365 (break-even $33) | +21,230 (break-even $24) | +27,705 (break-even $23) |
-| $5 | $200 | +13,865 (break-even $66) | +48,130 (break-even $47) | +63,205 (break-even $46) |
-| $5 | $500 | +36,365 (break-even $165) | +128,830 (break-even $119) | +169,705 (break-even $114) |
-| $10 | $100 | +5,230 (break-even $33) | +15,560 (break-even $24) | +19,910 (break-even $23) |
-| $10 | $200 | +12,730 (break-even $66) | +42,460 (break-even $47) | +55,410 (break-even $46) |
-| $10 | $500 | +35,230 (break-even $165) | +123,160 (break-even $119) | +161,910 (break-even $114) |
+| $2 | $100 | +7,046 (break-even $33) | +24,632 (break-even $24) | +32,380 (break-even $23) |
+| $2 | $200 | +14,546 (break-even $66) | +51,532 (break-even $47) | +67,880 (break-even $46) |
+| $2 | $500 | +37,046 (break-even $165) | +132,232 (break-even $119) | +174,380 (break-even $114) |
+| $5 | $100 | +6,365 (break-even $33) | +21,230 (break-even $24) | +27,700 (break-even $23) |
+| $5 | $200 | +13,865 (break-even $66) | +48,130 (break-even $47) | +63,200 (break-even $46) |
+| $5 | $500 | +36,365 (break-even $165) | +128,830 (break-even $119) | +169,700 (break-even $114) |
+| $10 | $100 | +5,230 (break-even $33) | +15,560 (break-even $24) | +19,900 (break-even $23) |
+| $10 | $200 | +12,730 (break-even $66) | +42,460 (break-even $47) | +55,400 (break-even $46) |
+| $10 | $500 | +35,230 (break-even $165) | +123,160 (break-even $119) | +161,900 (break-even $114) |
 
 At the default parameters every operating point has positive net benefit. The threshold
 queue catches the most frauds; the top 1% is the cheapest per fraud caught. Which is

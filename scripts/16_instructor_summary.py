@@ -71,7 +71,8 @@ def _metrics(y: np.ndarray, scores: np.ndarray, threshold: float) -> dict:
         "top10": ev["frauds_in_top_k"][10],
         "top50": ev["frauds_in_top_k"][50],
         "top100": ev["frauds_in_top_k"][100],
-        "flagged": int(ev["flagged_share"] * len(y)),
+        # tp + fp is exact; int(flagged_share * n) can truncate 1559.99 -> 1559.
+        "flagged": ev["confusion"]["tp"] + ev["confusion"]["fp"],
         "flagged_share": ev["flagged_share"],
         "precision": ev["precision"],
         "recall": ev["recall"],
