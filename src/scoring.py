@@ -39,7 +39,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import logging
-from typing import Any
+from typing import Any, cast
 
 import joblib
 import numpy as np
@@ -179,32 +179,32 @@ def _lookup_file(pipeline_path) -> Any:
     return bundled if bundled.exists() else pipeline_path
 
 
-def _load_lookups():
+def _load_lookups() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """The saved C2/C3 tables, or empty frames when they are not bundled yet."""
     ip_lookup_path = _lookup_file(IP_LOOKUP_CSV)
     cpi_path = _lookup_file(CPI_CSV)
     country_map_path = _lookup_file(COUNTRY_MAP_CSV)
 
-    lookup = pd.DataFrame(columns=["ip_int", "lookup_status", "proxy", "hosting"])
+    lookup = pd.DataFrame(columns=pd.Index(["ip_int", "lookup_status", "proxy", "hosting"]))
     if ip_lookup_path.exists():
         table = pd.read_csv(ip_lookup_path, low_memory=False)
         if {"ip_int", "lookup_status", "proxy", "hosting"} <= set(table.columns):
             keep_cols = ["ip_int", "lookup_status", "proxy", "hosting"]
             if "country" in table.columns:
                 keep_cols.append("country")
-            lookup = table[keep_cols].copy()
+            lookup = cast(pd.DataFrame, table.loc[:, keep_cols].copy())
             lookup["proxy"] = _to_flag_float(pd.Series(lookup["proxy"]))
             lookup["hosting"] = _to_flag_float(pd.Series(lookup["hosting"]))
-    name_map = pd.DataFrame(columns=["geo_country", "cpi_country"])
-    cpi = pd.DataFrame(columns=["country", "cpi_score"])
+    name_map = pd.DataFrame(columns=pd.Index(["geo_country", "cpi_country"]))
+    cpi = pd.DataFrame(columns=pd.Index(["country", "cpi_score"]))
     if country_map_path.exists() and cpi_path.exists():
         mapping = pd.read_csv(country_map_path, dtype=str)
         if {"geo_country", "cpi_country"} <= set(mapping.columns):
-            name_map = mapping[["geo_country", "cpi_country"]].copy()
+            name_map = cast(pd.DataFrame, mapping.loc[:, ["geo_country", "cpi_country"]].copy())
         table = pd.read_csv(cpi_path)
         if {"country", "cpi_score"} <= set(table.columns):
-            cpi = table[["country", "cpi_score"]].copy()
-    return lookup, name_map, cpi
+            cpi = cast(pd.DataFrame, table.loc[:, ["country", "cpi_score"]].copy())
+    return cast(pd.DataFrame, lookup), cast(pd.DataFrame, name_map), cast(pd.DataFrame, cpi)
 
 
 def _lookup_country_for(lookup: pd.DataFrame, ip_int: pd.Series) -> pd.Series:
@@ -212,7 +212,8 @@ def _lookup_country_for(lookup: pd.DataFrame, ip_int: pd.Series) -> pd.Series:
     if not len(lookup) or "country" not in lookup.columns:
         return pd.Series([""] * len(ip_int), index=ip_int.index, dtype="string")
     table = lookup[["ip_int", "country"]].copy()
-    table["ip_int"] = pd.to_numeric(table["ip_int"], errors="coerce").astype("Int64")
+    ip_values = cast(pd.Series, pd.to_numeric(cast(pd.Series, table["ip_int"]), errors="coerce"))
+    table["ip_int"] = ip_values.astype("Int64")
     joined = pd.DataFrame({"ip_int": ip_int}).merge(
         table, on="ip_int", how="left", validate="many_to_one"
     )
@@ -280,18 +281,21 @@ def _enrich_rows(
             messages.append("purchase_value is missing or not numeric")
         if pd.isna(frame["age"].iloc[index]):
             messages.append("age is missing or not numeric")
-        if pd.isna(frame["device_id"].iloc[index]) if "device_id" in rows else True:
-            if "device_id" not in rows or pd.isna(frame["device_id"].iloc[index]):
-                messages.append("device_id is missing")
+        if "device_id" in rows and pd.isna(frame["device_id"].iloc[index]):
+            messages.append("device_id is missing")
         if pd.isna(frame["user_id"].iloc[index]):
             messages.append("user_id is missing or not numeric")
         problems[index] = "; ".join(messages)
 
     # Categories: same standardisation as clean.py, then the vocabulary guard.
     for column in ("source", "browser", "sex"):
-        raw_values = rows.get(column, pd.Series([None] * len(rows)))
+        raw_values = (
+            rows[column]
+            if column in rows.columns
+            else pd.Series([None] * len(rows), index=rows.index)
+        )
         mapped = [_standardise_category(value, column) for value in raw_values]
-        frame[column] = mapped
+        frame[column] = pd.Series(mapped, index=frame.index, dtype="object")
         for index, standard in enumerate(mapped):
             if standard is None and not problems[index]:
                 problems[index] = (
@@ -300,7 +304,11 @@ def _enrich_rows(
                 )
 
     # IP → canonical integer (the C2 rule) → saved lookup flags.
-    ip_values = rows.get("ip_address", pd.Series([None] * len(rows)))
+    ip_values = (
+        rows["ip_address"]
+        if "ip_address" in rows.columns
+        else pd.Series([None] * len(rows), index=rows.index)
+    )
     ip_int = [_parse_ip_value(value) for value in ip_values]
     for index, parsed in enumerate(ip_int):
         if parsed is None and not problems[index]:
@@ -311,7 +319,10 @@ def _enrich_rows(
     frame["ip_lookup_ok"] = False
     if len(lookup):
         table = lookup[["ip_int", "lookup_status", "proxy", "hosting"]].copy()
-        table["ip_int"] = pd.to_numeric(table["ip_int"], errors="coerce").astype("Int64")
+        ip_values = cast(
+            pd.Series, pd.to_numeric(cast(pd.Series, table["ip_int"]), errors="coerce")
+        )
+        table["ip_int"] = ip_values.astype("Int64")
         # proxy/hosting come only from the lookup side: drop any empty
         # placeholders so the join cannot create _x/_y duplicates.
         placeholders = [c for c in ("proxy", "hosting") if c in frame.columns]
@@ -357,7 +368,7 @@ def _prepare_history(history: pd.DataFrame | None) -> pd.DataFrame:
     timestamps are parsed, and class/split defaults are provided.
     """
     if history is None or len(history) == 0:
-        return pd.DataFrame(columns=MERGED_SCHEMA_COLUMNS)
+        return pd.DataFrame(columns=pd.Index(MERGED_SCHEMA_COLUMNS))
 
     frame = history.copy()
     frame["purchase_time"] = pd.to_datetime(frame["purchase_time"], utc=True, errors="coerce")
@@ -388,7 +399,7 @@ def _prepare_history(history: pd.DataFrame | None) -> pd.DataFrame:
             "history is missing merged-schema columns: " + ", ".join(missing)
             + " — pass data/processed/transactions_merged.csv"
         )
-    return frame[MERGED_SCHEMA_COLUMNS]
+    return cast(pd.DataFrame, frame.loc[:, MERGED_SCHEMA_COLUMNS])
 
 
 def score_orders(
@@ -466,7 +477,7 @@ def score_orders(
     # ── fast path: one predict per row, in row order ──────────────────────────
     for position in np.flatnonzero(fast_mask):
         row = orders.iloc[position][feature_cols]
-        X = pd.DataFrame([row.to_numpy()], columns=feature_cols).astype(float)
+        X = pd.DataFrame([row.to_numpy()], columns=pd.Index(feature_cols)).astype(float)
         try:
             risk.iloc[position] = float(_pipeline.predict_proba(X)[0, 1])
         except Exception as exc:
@@ -534,4 +545,4 @@ def score_orders(
     result["rank"] = (
         result["risk_score"].rank(ascending=False, method="min", na_option="bottom").astype("Int64")
     )
-    return result[OUTPUT_COLUMNS].reset_index(drop=True)
+    return cast(pd.DataFrame, result.loc[:, OUTPUT_COLUMNS].reset_index(drop=True))

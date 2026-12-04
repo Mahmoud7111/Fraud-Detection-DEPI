@@ -6,6 +6,8 @@ This module defines the single canonical conversion so every part of
 the project uses exactly the same rule (referenced in Contract C2).
 """
 import ipaddress
+from typing import cast
+
 import pandas as pd
 
 
@@ -54,7 +56,7 @@ def series_to_ip_int(s: pd.Series) -> pd.Series:
     -------
     pd.Series[int64]
     """
-    return s.apply(float_to_ip_int).astype("int64")
+    return cast(pd.Series, s.apply(float_to_ip_int).astype("int64"))
 
 
 def series_to_ip_str(s: pd.Series) -> pd.Series:
@@ -69,4 +71,4 @@ def series_to_ip_str(s: pd.Series) -> pd.Series:
     -------
     pd.Series[str]
     """
-    return series_to_ip_int(s).apply(ip_int_to_str)
+    return cast(pd.Series, series_to_ip_int(s).apply(ip_int_to_str))

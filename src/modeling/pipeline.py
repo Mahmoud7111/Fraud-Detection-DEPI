@@ -12,6 +12,7 @@ import logging
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import cast
 
 import joblib
 import mlflow
@@ -108,7 +109,9 @@ def build_preprocessor(
     return ColumnTransformer(transformers=transformers, remainder="passthrough")
 
 
-def load_splits(features_path=None):
+def load_splits(
+    features_path: str | Path | None = None,
+) -> tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series, pd.DataFrame, pd.Series]:
     """Load features.csv and split into train / valid / test DataFrames.
 
     Returns
@@ -125,11 +128,14 @@ def load_splits(features_path=None):
     if not feature_cols:
         raise ValueError(f"No feature columns in {path}")
 
-    def _split(tag):
+    def _split(tag: str) -> tuple[pd.DataFrame, pd.Series]:
         sub = df[df["split"] == tag]
         if sub.empty:
             raise ValueError(f"No {tag} rows in {path}")
-        return sub[feature_cols], sub["class"]
+        return (
+            cast(pd.DataFrame, sub.loc[:, feature_cols]),
+            cast(pd.Series, sub["class"]),
+        )
 
     return (*_split("train"), *_split("valid"), *_split("test"))
 
@@ -202,7 +208,7 @@ def fit_experiment(
         logger.info(
             "%s validation PR-AUC=%.4f (scaler=%s)", name, metrics["pr_auc"], scaler
         )
-        return fitted_pipeline, scores, metrics
+    return fitted_pipeline, scores, metrics
 
 
 def log_evaluation(metrics: dict, prefix: str = "") -> None:

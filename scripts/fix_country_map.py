@@ -29,14 +29,9 @@ NOT_IN_CPI = {
 
 df = pd.read_csv(COUNTRY_MAP_CSV)
 
-for idx, row in df.iterrows():
-    geo = row["geo_country"]
-    if row["match_type"] == "none":
-        if geo in MANUAL_OVERRIDES:
-            df.at[idx, "cpi_country"] = MANUAL_OVERRIDES[geo]
-            df.at[idx, "match_type"]  = "manual"
-        elif geo in NOT_IN_CPI:
-            pass  # keep as 'none' — documented as genuinely absent
+manual = df["geo_country"].isin(MANUAL_OVERRIDES) & df["match_type"].eq("none")
+df.loc[manual, "cpi_country"] = df.loc[manual, "geo_country"].map(MANUAL_OVERRIDES)
+df.loc[manual, "match_type"] = "manual"
 
 df.to_csv(COUNTRY_MAP_CSV, index=False)
 

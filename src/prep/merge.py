@@ -10,6 +10,7 @@ documented in docs/cleaning_log.md).
 """
 import logging
 from pathlib import Path
+from typing import cast
 
 import pandas as pd
 
@@ -39,7 +40,8 @@ def merge_ip(clean_df: pd.DataFrame, ip_lookup_df: pd.DataFrame) -> pd.DataFrame
     # Normalise proxy/hosting: True/False or empty string → int (1/0)
     for col in ["proxy", "hosting"]:
         if col in ip_df.columns:
-            ip_df[col] = ip_df[col].map({True: 1, False: 0, "True": 1, "False": 0}).fillna(0).astype(int)
+            values = cast(pd.Series, ip_df[col]).astype("string").str.strip().str.lower()
+            ip_df[col] = values.isin(["true", "1", "1.0"]).astype(int)
 
     merged = clean_df.merge(
         ip_df[["ip_int", "lookup_status", "country", "country_code", "proxy", "hosting"]],
@@ -88,7 +90,9 @@ def merge_cpi(df: pd.DataFrame, cpi_df: pd.DataFrame, map_df: pd.DataFrame) -> p
 
     # Join CPI score
     df = df.merge(
-        cpi_df[["country", "cpi_score", "cpi_year"]].rename(columns={"country": "cpi_country"}),
+        cast(pd.DataFrame, cpi_df[["country", "cpi_score", "cpi_year"]]).rename(
+            columns={"country": "cpi_country"}
+        ),
         on="cpi_country",
         how="left",
     )

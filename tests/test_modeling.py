@@ -4,6 +4,7 @@ import json
 from contextlib import nullcontext
 
 import joblib
+from typing import Any, cast
 import numpy as np
 import pandas as pd
 import pytest
@@ -62,14 +63,14 @@ def test_saved_package_scores_raw_orders_and_describes_required_fields(
     training_rows = labels.groupby(labels).cumcount() % 2 == 0
     name, estimator = next(logistic_regression_candidates())
     fitted, scores, _ = pipeline.fit_experiment(
-        name, estimator, features[training_rows], labels[training_rows],
-        features[~training_rows], labels[~training_rows],
+        name, estimator, cast(pd.DataFrame, features.loc[training_rows]), labels[training_rows],
+        cast(pd.DataFrame, features.loc[~training_rows]), labels[~training_rows],
     )
     threshold = pipeline.choose_threshold(labels[~training_rows], scores)
-    serving = Pipeline([
+    serving = Pipeline(steps=cast(Any, [
         ("order_features", FunctionTransformer(order_inputs.order_features)),
         ("fraud_model", fitted),
-    ])
+    ]))
     pipeline.save_pipeline(serving, threshold, list(order_inputs.RAW_ORDER_TYPES))
 
     spec = json.loads(pipeline.INPUT_SPEC_JSON.read_text())

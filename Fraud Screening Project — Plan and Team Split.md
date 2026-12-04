@@ -53,7 +53,7 @@ _DEPI Data Science final project. Working draft for the five developers. This fi
 4. **Contracts are frozen.** Section 5 defines the file formats and function signatures between people. To change one: open an issue labelled `contract-change`, all five agree, then update `docs/contracts.md` and the version line in the same PR as the code change.
 5. **Notebooks explore, `src/` delivers.** Anything another person depends on must be a function in `src/` with a docstring and a test, not a cell in a notebook. A notebook has one owner. Name it `NN_topic_<initial>.ipynb` (for example `04_eda_D.ipynb`) and never edit someone else's notebook.
 6. **Data never goes into git.** `data/` is in `.gitignore`. Scripts in `scripts/` rebuild every data file from raw, and the README lists the run order. Tests use a small committed fixture, `tests/fixtures/sample_transactions.csv` (about 200 rows).
-7. **One environment.** `environment.yml` is the single source of truth. Adding a package requires a PR that edits that file.
+7. **Separate environments by purpose.** `environment-dev.yml` defines the local Conda development environment; `requirements.txt` contains only the pinned Streamlit runtime dependencies used by Community Cloud. Add a package to the manifest for the environment that needs it.
 8. **Config in one place.** Paths, random seed (use one fixed value everywhere), and thresholds live in `src/config.py`. No hard-coded paths such as `C:\Users\...`.
 9. **Small PRs.** One task per PR, ideally under 400 changed lines. Branch name: `dev-X/short-task` (for example `dev-A/ip-batch-lookup`).
 10. **Definition of done for any task:** code in `src/`, a test, an updated doc if a decision was made, a PR that is reviewed and merged, and the task board card moved.
@@ -69,7 +69,8 @@ _DEPI Data Science final project. Working draft for the five developers. This fi
 
 ```
 fraud-detection/
-  environment.yml
+  environment-dev.yml
+  requirements.txt
   README.md
   .gitignore
   .github/            CI workflow, PR template, CODEOWNERS
@@ -100,7 +101,7 @@ fraud-detection/
 
 |Path|Owner|Reviewer|
 |---|---|---|
-|`environment.yml`, `.gitignore`, `.github/`, `src/config.py`, `docs/contracts.md`|**A**|one other dev|
+|`environment-dev.yml`, `requirements.txt`, `.gitignore`, `.github/`, `src/config.py`, `docs/contracts.md`|**A**|one other dev|
 |`README.md`|**A** bootstrapped; final update by **D** (T7.1)|one other dev|
 |`docs/instructor_answers.md`|**D** (T1.4)|A|
 |`src/common/io.py`, `src/common/ips.py`, `src/collect/ip_lookup.py`, `scripts/01_collect_ips.py`, `docs/data_sources.md` (IP section), `tests/test_collect_ip.py`|**A**|C|
@@ -159,7 +160,7 @@ The exact rule for turning the float `ip_address` into `ip_int` is written in `s
 
 |ID|Task|Owner|Status|Depends on|Output|
 |---|---|---|---|---|---|
-|T1.1|Repo, structure, `environment.yml`, protected `main`, CI, PR template, CODEOWNERS|**A**|✅ Done|—|Working repo|
+|T1.1|Repo, structure, `environment-dev.yml`, protected `main`, CI, PR template, CODEOWNERS|**A**|✅ Done|—|Working repo|
 |T1.2|Profile the primary data with real numbers|**A**|✅ Done — 151,112 rows, 9.36% fraud, 143,510 unique IPs|T1.1|`notebooks/01_profile_A.ipynb`|
 |T1.3|Write and sign `docs/contracts.md`|All, driven by A|🟡 Contract documented; five developer sign-offs still pending|T1.1|Signed contracts|
 |T1.4|Send the instructor questions with the real profile; record answers|**D**|🟡 Questions/profile drafted in `docs/instructor_answers.md`; not sent and no answers recorded|T1.2|`docs/instructor_answers.md`|
@@ -441,7 +442,7 @@ git push -u origin dev-A/ip-batch-lookup
 /src/features.py               @dev-a
 /src/scoring.py                @dev-a
 /src/evaluation.py             @dev-a
-/environment.yml               @dev-a
+/environment-dev.yml           @dev-a
 /scripts/01_collect_ips.py     @dev-a
 /scripts/02_scrape_cpi.py      @dev-a
 /scripts/03_build_dataset.py   @dev-a

@@ -8,6 +8,8 @@ Outputs: data/interim/transactions_clean.csv (a step toward Contract C4).
 Every decision made here must be recorded in docs/cleaning_log.md.
 """
 import logging
+from typing import cast
+
 import pandas as pd
 from src.config import TRANSACTIONS_CLEAN
 
@@ -52,7 +54,7 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     n_invalid = invalid_time.sum()
     if n_invalid:
         logger.warning("Dropping %d rows where purchase_time < signup_time (or NaT).", n_invalid)
-        df = df[~invalid_time].copy()
+        df = cast(pd.DataFrame, df.loc[~invalid_time].copy())
 
     # 3. Clip age
     df["age"] = df["age"].clip(lower=18, upper=100)
@@ -67,7 +69,7 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     n_dup = dup_mask.sum()
     if n_dup:
         logger.warning("Dropping %d exact duplicate rows.", n_dup)
-        df = df[~dup_mask].copy()
+        df = cast(pd.DataFrame, df.loc[~dup_mask].copy())
 
     logger.info("clean() — output rows: %d (removed %d)", len(df), n_start - len(df))
     return df.reset_index(drop=True)

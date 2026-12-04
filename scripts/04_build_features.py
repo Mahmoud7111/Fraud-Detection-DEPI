@@ -54,7 +54,9 @@ def assign_split(df: pd.DataFrame) -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    df = pd.read_csv(TRANSACTIONS_MERGED, parse_dates=["signup_time", "purchase_time"], utc=True)
+    df = pd.read_csv(TRANSACTIONS_MERGED)
+    for column in ("signup_time", "purchase_time"):
+        df[column] = pd.to_datetime(df[column], utc=True)
     df = assign_split(df)
 
     features = build_features(df)

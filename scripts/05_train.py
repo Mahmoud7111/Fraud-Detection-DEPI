@@ -14,6 +14,7 @@ Run:
 """
 import argparse
 import logging
+from typing import Any, cast
 import sys
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import mlflow
+import pandas as pd
 from sklearn.dummy import DummyClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
@@ -87,8 +89,8 @@ def train(
 
     X_train, y_train, X_valid, y_valid, X_test, y_test = load_splits()
     feature_cols = list(X_train.columns) if feature_mode == "full" else ORDER_FEATURES
-    X_train = X_train[feature_cols]
-    X_valid = X_valid[feature_cols]
+    X_train = cast(pd.DataFrame, X_train.loc[:, feature_cols])
+    X_valid = cast(pd.DataFrame, X_valid.loc[:, feature_cols])
     mlflow.set_experiment("fraud-detection")
     logger.info(
         "Data loaded (%s mode, %d features). Train: %d | Valid: %d | Test: %d",
@@ -114,6 +116,7 @@ def train(
                 X_train, y_train, train_size=SVM_TRAIN_ROWS,
                 stratify=y_train, random_state=RANDOM_SEED,
             )
+            train_x = cast(pd.DataFrame, train_x)
         fitted, scores, metrics = fit_experiment(
             name, model, train_x, train_y, X_valid, y_valid,
             scaler=scaler,
@@ -145,10 +148,10 @@ def train(
         log_evaluation(test_metrics, prefix="test_")
 
     if feature_mode == "checkout":
-        serving_pipeline = Pipeline([
+        serving_pipeline = Pipeline(steps=cast(Any, [
             ("order_features", FunctionTransformer(order_features)),
             ("fraud_model", best_pipeline),
-        ])
+        ]))
         input_cols = list(RAW_ORDER_TYPES)
     else:
         serving_pipeline = best_pipeline

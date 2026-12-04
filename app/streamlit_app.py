@@ -16,6 +16,7 @@ import hashlib
 import sys
 from datetime import date, time
 from pathlib import Path
+from typing import cast
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:  # `streamlit run` only puts app/ on the path
@@ -35,6 +36,32 @@ except StreamlitAPIException:
     pass
 
 _RESULT_CONFIG = {"risk_score": st.column_config.NumberColumn("risk_score", format="%.3f")}
+
+# Ready-made form values so a live demo never has to type an IP address on stage.
+_SINGLE_PRESETS = {
+    "Typical order": {
+        "signup": (date(2015, 3, 1), time(10, 0)),
+        "purchase": (date(2015, 3, 5), time(14, 30)),
+        "value": 45.0,
+        "age": 35,
+        "ip": "75.156.232.87",
+        "device": "DEVICE-001",
+        "source": "Seo",
+        "browser": "Chrome",
+        "sex": "M",
+    },
+    "Extreme case (1 s signup gap)": {
+        "signup": (date(2015, 1, 8), time(17, 9, 35)),
+        "purchase": (date(2015, 1, 8), time(17, 9, 36)),
+        "value": 17.0,
+        "age": 18,
+        "ip": "75.156.232.87",
+        "device": "CFMEDXBRTLYLV",
+        "source": "Seo",
+        "browser": "Chrome",
+        "sex": "M",
+    },
+}
 
 
 # --------------------------------------------------------------------------
@@ -59,6 +86,8 @@ def _show_results(results: pd.DataFrame, info: dict, *, download_name: str | Non
     right.metric("Could not be scored", f"{info['with_errors']:,}")
 
     st.dataframe(results, hide_index=True, column_config=_RESULT_CONFIG)
+    if info["rows"]:
+        st.caption(f"Flagged share: {info['flagged'] / info['rows']:.1%} of rows.")
     if download_name:
         st.download_button(
             "Download results (CSV)",
@@ -138,34 +167,64 @@ def _batch_tab() -> None:
 # --------------------------------------------------------------------------
 def _single_tab() -> None:
     st.subheader("Score one order")
-    st.caption("The order is scored on its own. No order history is supplied.")
+    st.caption(
+        "A single order has no history, so every count feature is 1. Device sharing is the "
+        "model's main signal - score a CSV where the same device appears more than once to see it."
+    )
+
+    preset_name = st.radio(
+        "Example",
+        list(_SINGLE_PRESETS),
+        horizontal=True,
+        key="single_preset",
+        help="Pick an example, then edit any field. Changing the example resets the form.",
+    )
+    preset = _SINGLE_PRESETS[preset_name]
 
     with st.form("single_order"):
         c1, c2 = st.columns(2)
         user_id = c1.number_input("User ID", min_value=0, value=1001, step=1)
-        device_id = c2.text_input("Device ID", value="DEVICE-001")
+        device_id = c2.text_input("Device ID", value=preset["device"]) or ""
 
         c3, c4 = st.columns(2)
-        signup_date = c3.date_input("Signup date", value=date(2015, 3, 1))
-        signup_clock = c4.time_input("Signup time", value=time(10, 0))
+        signup_date = c3.date_input("Signup date", value=preset["signup"][0])
+        signup_clock = c4.time_input("Signup time", value=preset["signup"][1])
 
         c5, c6 = st.columns(2)
-        purchase_date = c5.date_input("Purchase date", value=date(2015, 3, 5))
-        purchase_clock = c6.time_input("Purchase time", value=time(14, 30))
+        purchase_date = c5.date_input("Purchase date", value=preset["purchase"][0])
+        purchase_clock = c6.time_input("Purchase time", value=preset["purchase"][1])
 
         c7, c8, c9 = st.columns(3)
-        purchase_value = c7.number_input("Purchase value", min_value=0.0, value=45.0, step=1.0)
-        age = c8.number_input("Age", min_value=0, max_value=120, value=35, step=1)
-        ip_address = c9.text_input("IP address", value="75.156.232.87")
+        purchase_value = c7.number_input(
+            "Purchase value", min_value=0.0, value=preset["value"], step=1.0
+        )
+        age = c8.number_input("Age", min_value=0, max_value=120, value=preset["age"], step=1)
+        ip_address = c9.text_input("IP address", value=preset["ip"]) or ""
 
         c10, c11, c12 = st.columns(3)
-        source = c10.selectbox("Source", sorted(SOURCE_LEVELS))
-        browser = c11.selectbox("Browser", sorted(BROWSER_LEVELS))
-        sex = c12.selectbox("Sex", sorted(SEX_LEVELS))
+        source = c10.selectbox(
+            "Source", sorted(SOURCE_LEVELS), index=sorted(SOURCE_LEVELS).index(preset["source"])
+        )
+        browser = c11.selectbox(
+            "Browser", sorted(BROWSER_LEVELS), index=sorted(BROWSER_LEVELS).index(preset["browser"])
+        )
+        sex = c12.selectbox(
+            "Sex", sorted(SEX_LEVELS), index=sorted(SEX_LEVELS).index(preset["sex"])
+        )
 
         submitted = st.form_submit_button("Score order", type="primary")
 
     if not submitted:
+        return
+
+    if purchase_value is None:
+        st.error("Enter a numeric purchase value.")
+        return
+    if age is None:
+        st.error("Enter an age.")
+        return
+    if user_id is None:
+        st.error("Enter a user ID.")
         return
 
     order = pd.DataFrame(
@@ -189,14 +248,36 @@ def _single_tab() -> None:
         results, info = runner.run_scoring(order)
     row = results.iloc[0]
 
-    if row["error"]:
-        st.error(f"This order could not be scored: {row['error']}")
+    error = row["error"]
+    if isinstance(error, str) and error:
+        st.error(f"This order could not be scored: {error}")
         return
+    risk_score_value = row["risk_score"]
+    if not isinstance(risk_score_value, (int, float)):
+        st.error("This order has no risk score. Check the scoring status and try again.")
+        return
+    risk_score = float(cast(float, risk_score_value))
+    if pd.isna(risk_score):
+        st.error("This order has no risk score. Check the scoring status and try again.")
+        return
+    review_flag = bool(row["review_flag"])
     if info["mode"] == "placeholder":
         st.caption("Placeholder score (0.5), not model output.")
+
+    threshold = runner.review_threshold()
     left, right = st.columns(2)
-    left.metric("Risk score", f"{row['risk_score']:.3f}")
-    right.metric("Flag for review", "Yes" if row["review_flag"] else "No")
+    left.metric("Risk score", f"{risk_score:.3f}")
+    right.metric("Flag for review", "Yes" if review_flag else "No")
+
+    cut = f" (threshold {threshold:.3f})" if threshold is not None else ""
+    if review_flag:
+        st.error(f"Decision: send to manual review{cut}.")
+    else:
+        st.success(f"Decision: auto-approve{cut}.")
+    st.caption(
+        "The score is a ranking score, not a calibrated probability: "
+        "the threshold was chosen on validation data, not on the test set."
+    )
 
 
 # --------------------------------------------------------------------------

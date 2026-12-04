@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import logging
+from typing import cast
 import pandas as pd
 from src.common.io import load_raw
 from src.common.ips import series_to_ip_int, ip_int_to_str
@@ -36,7 +37,7 @@ def build_unique_ips() -> None:
     logger.info("Raw rows: %d", len(df))
 
     df = df.dropna(subset=["ip_address"])
-    ip_ints = series_to_ip_int(df["ip_address"])
+    ip_ints = series_to_ip_int(cast(pd.Series, df["ip_address"]))
 
     # Valid IPv4 range
     valid_mask = (ip_ints > 0) & (ip_ints <= 0xFFFFFFFF)
@@ -46,7 +47,7 @@ def build_unique_ips() -> None:
     ip_ints = ip_ints[valid_mask]
 
     unique_ips = (
-        pd.DataFrame({"ip_int": ip_ints.unique()})
+        pd.DataFrame({"ip_int": pd.Series(ip_ints).unique()})
         .sort_values("ip_int")
         .reset_index(drop=True)
     )

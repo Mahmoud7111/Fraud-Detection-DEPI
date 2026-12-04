@@ -18,6 +18,7 @@ Rebuild it whenever the data or the model changes, and commit the result.
 """
 import sys
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -63,8 +64,11 @@ def model_block() -> dict:
     scores = joblib.load(MODEL_PIPELINE).predict_proba(X_test)[:, 1]
     metrics = evaluate(y_test, scores, threshold=threshold)
 
-    ids = pd.read_csv(FEATURES_CSV, usecols=["transaction_id", "split"])
-    test_ids = ids[ids["split"] == "test"]["transaction_id"].to_numpy()
+    ids = cast(pd.DataFrame, pd.read_csv(
+        FEATURES_CSV,
+        usecols=lambda column: column in {"transaction_id", "split"},
+    ))
+    test_ids = cast(pd.Series, ids.loc[ids["split"] == "test", "transaction_id"]).to_numpy()
     results = pd.DataFrame(
         {
             "transaction_id": test_ids,
@@ -77,7 +81,7 @@ def model_block() -> dict:
     frauds = int((results["class"] == 1).sum())
     caught = int(((results["class"] == 1) & results["flagged"]).sum())
     flagged = int(results["flagged"].sum())
-    missed = results[(results["class"] == 1) & ~results["flagged"]]
+    missed = cast(pd.DataFrame, results.loc[(results["class"] == 1) & ~results["flagged"]])
 
     print(
         f"model: PR-AUC={metrics['pr_auc']:.4f} threshold={threshold:.6f} "
@@ -89,8 +93,14 @@ def model_block() -> dict:
         "frauds": frauds,
         "caught": caught,
         "flagged": flagged,
-        "flagged_rows": _records(results[results["flagged"]].nlargest(TOP_ROWS, "risk_score")),
-        "missed_rows": _records(missed.nlargest(TOP_ROWS, "risk_score")),
+        "flagged_rows": _records(
+            cast(pd.DataFrame, results.loc[results["flagged"]])
+            .sort_values("risk_score", ascending=False, kind="stable")
+            .head(TOP_ROWS)
+        ),
+        "missed_rows": _records(
+            missed.sort_values("risk_score", ascending=False, kind="stable").head(TOP_ROWS)
+        ),
     }
 
 

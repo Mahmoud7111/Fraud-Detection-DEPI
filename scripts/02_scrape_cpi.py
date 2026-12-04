@@ -39,7 +39,7 @@ def build_country_map(cpi_df: pd.DataFrame, ip_lookup_path=IP_LOOKUP_CSV) -> pd.
         geo_countries = set()
     else:
         ip_df = pd.read_csv(ip_lookup_path)
-        geo_countries = set(ip_df["country"].dropna().unique())
+        geo_countries = set(ip_df["country"].dropna().tolist())
 
     cpi_countries = set(cpi_df["country"].dropna().unique())
 
@@ -50,7 +50,10 @@ def build_country_map(cpi_df: pd.DataFrame, ip_lookup_path=IP_LOOKUP_CSV) -> pd.
         else:
             rows.append({"geo_country": geo, "cpi_country": "",  "match_type": "none"})
 
-    map_df = pd.DataFrame(rows, columns=["geo_country", "cpi_country", "match_type"])
+    map_df = pd.DataFrame(
+        rows,
+        columns=pd.Index(["geo_country", "cpi_country", "match_type"]),
+    )
 
     # Count and report unmatched
     unmatched = map_df[map_df["match_type"] == "none"]

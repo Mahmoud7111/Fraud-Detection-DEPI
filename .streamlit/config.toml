@@ -1,0 +1,17 @@
+# Streamlit runtime + theme for the deployed Stage A app.
+# Kept deliberately small: no secrets, no server tweaks beyond the upload cap.
+
+[theme]
+base = "light"
+primaryColor = "#2563EB"
+backgroundColor = "#F5F7FB"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#152238"
+font = "sans serif"
+
+[server]
+maxUploadSize = 50
+headless = true
+
+[browser]
+gatherUsageStats = false

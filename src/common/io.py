@@ -6,6 +6,7 @@ Contract C1 — load_raw()
     column (zero-based row number in the raw file). This is the only key
     used to trace rows through the entire pipeline.
 """
+import numpy as np
 import pandas as pd
 from src.config import RAW_TRANSACTIONS
 
@@ -26,6 +27,6 @@ def load_raw(path=None) -> pd.DataFrame:
     """
     p = path if path is not None else RAW_TRANSACTIONS
     df = pd.read_csv(p)
-    df.insert(0, "transaction_id", range(len(df)))
+    df.insert(0, "transaction_id", np.arange(len(df), dtype=np.int64))
     df["transaction_id"] = df["transaction_id"].astype("int64")
     return df

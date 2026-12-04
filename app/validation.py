@@ -111,7 +111,10 @@ def validate_rows(orders: pd.DataFrame) -> pd.DataFrame:
             add(index, "purchase_time is before signup_time")
 
         if "purchase_value" in orders:
-            value = pd.to_numeric(pd.Series([orders["purchase_value"].iloc[index]]), errors="coerce").iloc[0]
+            value = cast(
+                float,
+                pd.to_numeric(orders["purchase_value"].iloc[index], errors="coerce"),
+            )
             if pd.isna(value):
                 add(index, "purchase_value is missing or not numeric")
             elif value <= 0:
@@ -120,7 +123,7 @@ def validate_rows(orders: pd.DataFrame) -> pd.DataFrame:
             add(index, "purchase_value column is missing")
 
         if "age" in orders:
-            age = pd.to_numeric(pd.Series([orders["age"].iloc[index]]), errors="coerce").iloc[0]
+            age = cast(float, pd.to_numeric(orders["age"].iloc[index], errors="coerce"))
             if pd.isna(age):
                 add(index, "age is missing or not numeric")
             elif not AGE_MIN <= age <= AGE_MAX:

@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -39,15 +40,15 @@ pd.set_option("display.width", 200)
 
 def main() -> None:
     df = pd.read_csv(FEATURES_CSV)
-    test = df[df["split"] == "test"].copy()
-    orders = test.drop(columns=["class", "split"]).rename(
+    test = cast(pd.DataFrame, df.loc[df["split"] == "test"].copy())
+    orders = cast(pd.DataFrame, test.drop(columns=["class", "split"]).rename(
         columns={"transaction_id": "order_ref"}
-    )
+    ))
     scored = score_orders(orders)
     threshold = json.loads(THRESHOLD_JSON.read_text())["threshold"]
 
-    frame = test[["class", "users_per_device", "purchase_value"]].reset_index(drop=True).copy()
-    frame["risk_score"] = scored["risk_score"].to_numpy()
+    frame = cast(pd.DataFrame, test.loc[:, ["class", "users_per_device", "purchase_value"]].reset_index(drop=True).copy())
+    frame["risk_score"] = cast(pd.Series, scored["risk_score"]).to_numpy()
     y = frame["class"].to_numpy()
     n = len(frame)
     total_frauds = int(y.sum())
@@ -79,7 +80,7 @@ def main() -> None:
         )).to_string())
 
     # ── 2. equal intervention volume ──────────────────────────────────────────
-    by_score = np.argsort(-frame["risk_score"].to_numpy(), kind="stable")
+    by_score = np.argsort(-np.asarray(frame["risk_score"]), kind="stable")
     known_by_score = by_score[known[by_score]]
     new_by_value = np.argsort(-frame["purchase_value"].to_numpy(), kind="stable")
     new_by_value = new_by_value[new[new_by_value]]

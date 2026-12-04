@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -86,7 +87,8 @@ def build(analysis, df: pd.DataFrame, *, model: dict | None = None, source_name:
         clean["frauds"] = clean["frauds"].astype(int)
         clean["fraud_rate"] = clean["fraud_rate"].astype(float)
         clean["low_n"] = clean["low_n"].astype(bool)
-        tables[name] = clean[TABLE_COLUMNS].to_dict(orient="records")
+        records = cast(Any, clean.loc[:, TABLE_COLUMNS]).to_dict(orient="records")
+        tables[name] = cast(list[dict], records)
     return {"source": source_name, "overview": overview, "tables": tables, "model": model or {}}
 
 
@@ -108,7 +110,7 @@ def load(path: Path | str = SNAPSHOT_JSON) -> dict | None:
         if overview.get(key):
             overview[key] = pd.Timestamp(overview[key])
     payload["tables"] = {
-        name: pd.DataFrame(rows, columns=TABLE_COLUMNS)
+        name: pd.DataFrame(rows, columns=pd.Index(TABLE_COLUMNS))
         for name, rows in payload.get("tables", {}).items()
     }
     return payload

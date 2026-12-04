@@ -49,11 +49,11 @@ class TestCpiSchema:
 
     def test_no_null_country(self):
         df = _make_cpi_df()
-        assert df["country"].notna().all()
+        assert bool(df["country"].notna().all())
 
     def test_no_null_score(self):
         df = _make_cpi_df()
-        assert df["cpi_score"].notna().all()
+        assert bool(df["cpi_score"].notna().all())
 
     def test_cpi_score_range(self):
         df = _make_cpi_df()

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -71,15 +72,17 @@ def static_country(ip: np.ndarray, table: pd.DataFrame) -> tuple[pd.Series, np.n
     covered = idx >= 0
     safe = np.where(covered, idx, 0)
     covered &= ip <= highs[safe]
-    return pd.Series(np.where(covered, names[safe], None)), covered
+    return pd.Series(names[safe], dtype=object).where(covered, None), covered
 
 
 def load() -> pd.DataFrame:
     feats = pd.read_csv(FEATURES_CSV)
     merged = pd.read_csv(
         TRANSACTIONS_MERGED,
-        usecols=["transaction_id", "ip_int", "ip_address", "lookup_status", "country",
-                 "proxy", "hosting", "cpi_year", "purchase_time"],
+        usecols=lambda column: column in {
+            "transaction_id", "ip_int", "ip_address", "lookup_status", "country",
+            "proxy", "hosting", "cpi_year", "purchase_time",
+        },
     ).rename(columns={"lookup_status": "api_status"})
     return feats.merge(merged, on="transaction_id", how="left")
 
@@ -94,7 +97,10 @@ def coverage(df: pd.DataFrame) -> None:
     print(f"proxy / hosting rates      {df['proxy'].mean():.2%} / {df['hosting'].mean():.2%}")
     print(f"CPI year(s)                {sorted(df['cpi_year'].dropna().unique())}")
 
-    raw = pd.read_csv(IP_LOOKUP_CSV, usecols=["lookup_status", "fail_reason"])
+    raw = pd.read_csv(
+        IP_LOOKUP_CSV,
+        usecols=lambda column: column in {"lookup_status", "fail_reason"},
+    )
     failures = raw.loc[raw["lookup_status"] != "success", "fail_reason"].value_counts()
     print("lookup failure reasons:")
     print(failures.to_string())
@@ -137,8 +143,8 @@ def generator_check(df: pd.DataFrame) -> None:
 
 
 def signal_check(df: pd.DataFrame) -> None:
-    test = df[df["split"] == "test"]
-    new = test[test["users_per_device"] == 1]
+    test = cast(pd.DataFrame, df.loc[df["split"] == "test"])
+    new = cast(pd.DataFrame, test.loc[test["users_per_device"] == 1])
     print("\n== 4. signal in the test new-device cohort ==")
     print(f"rows {len(new):,} | fraud {int(new['class'].sum()):,} | rate {new['class'].mean():.2%}")
 
@@ -147,9 +153,12 @@ def signal_check(df: pd.DataFrame) -> None:
     _, p, _, _ = chi2_contingency(table)
     print(f"country vs fraud chi-square (countries n>=50, k={len(table)}): p={p:.3f}")
 
-    q = pd.qcut(new["cpi_score"], 5, duplicates="drop")
+    q = cast(pd.Series, pd.Series(pd.qcut(new["cpi_score"], 5, duplicates="drop")))
     print("\nCPI quintile fraud rate:")
-    print(new.groupby(q, observed=True)["class"].agg(n="size", rate="mean").assign(
+    by_quintile = pd.DataFrame(
+        {"band": q, "class": cast(pd.Series, new["class"])}
+    )
+    print(by_quintile.groupby("band", observed=True)["class"].agg(n="size", rate="mean").assign(
         rate=lambda d: (100 * d["rate"]).round(2)).to_string())
 
     print("\nunivariate AUC (new-device test):")
@@ -157,12 +166,12 @@ def signal_check(df: pd.DataFrame) -> None:
     for col in [c for c in test.columns if c not in NON_FEATURE_COLUMNS
                 and c not in {"ip_int", "ip_address", "api_status", "country",
                               "purchase_time", "proxy", "hosting"}]:
-        vals = new[col]
+        vals = cast(pd.Series, new[col])
         if vals.nunique(dropna=True) < 2:
             continue
         auc = roc_auc_score(new["class"], vals.fillna(vals.median()))
         rows.append((col, auc, abs(auc - 0.5)))
-    print(pd.DataFrame(rows, columns=["feature", "auc", "dist_from_0.5"])
+    print(pd.DataFrame(rows, columns=pd.Index(["feature", "auc", "dist_from_0.5"]))
           .sort_values("dist_from_0.5", ascending=False).round(4).to_string(index=False))
 
 
@@ -171,7 +180,8 @@ def ablation(df: pd.DataFrame) -> None:
             and c not in {"purchase_time", "ip_int", "ip_address", "api_status",
                           "country", "proxy", "hosting", "cpi_year"}]
     internal = [c for c in base if c not in EXTERNAL]
-    train, test = df[df.split == "train"], df[df.split == "test"]
+    train = cast(pd.DataFrame, df.loc[df["split"] == "train"])
+    test = cast(pd.DataFrame, df.loc[df["split"] == "test"])
 
     def fit(cols, seed=42):
         pipe = Pipeline([
@@ -207,12 +217,13 @@ def country_map_check(df: pd.DataFrame) -> None:
     cpi = pd.read_csv(CPI_CSV)
     api = set(df.loc[df.api_status.eq("success"), "country"].dropna())
     unmapped = sorted(api - set(cmap["geo_country"]))
-    resolved = df[df.api_status.eq("success")]
+    resolved = cast(pd.DataFrame, df.loc[df["api_status"].eq("success")])
     print("\n== 6. country-map coverage ==")
     print(f"API countries {len(api)} | mapped {len(api & set(cmap['geo_country']))} | "
           f"unmapped {len(unmapped)}")
+    resolved_country = cast(pd.Series, resolved["country"])
     print(f"share of resolved rows from unmapped countries "
-          f"{resolved['country'].isin(unmapped).mean():.2%}")
+          f"{resolved_country.isin(unmapped).mean():.2%}")
     print(f"map targets absent from cpi.csv: "
           f"{sorted(set(cmap['cpi_country'].dropna()) - set(cpi['country']))}")
 

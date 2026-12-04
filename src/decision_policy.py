@@ -100,7 +100,7 @@ def summarise_decisions(decisions, y_true=None) -> pd.DataFrame:
         frame["class"] = y.astype(int)
 
     grouped = frame.groupby("decision", observed=True)
-    table = grouped.size().rename("n").to_frame()
+    table = pd.Series(grouped.size()).rename("n").to_frame()
     table["share"] = table["n"] / len(frame)
     if y_true is not None:
         table["frauds"] = grouped["class"].sum()

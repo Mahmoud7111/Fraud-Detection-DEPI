@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -51,7 +52,7 @@ def _load_frame() -> tuple[pd.DataFrame, list[str]]:
 def _scores(features: pd.DataFrame, cols: list[str], split: str) -> tuple[np.ndarray, np.ndarray]:
     model = joblib.load(MODEL_PIPELINE)
     part = features[features["split"] == split].reset_index(drop=True)
-    y = part["class"].to_numpy()
+    y = cast(pd.Series, part["class"]).to_numpy()
     s = model.predict_proba(part[cols].astype(float))[:, 1]
     return y, s
 
@@ -89,27 +90,34 @@ def _read(name: str) -> pd.DataFrame:
 def _device_gap() -> dict:
     merged = pd.read_csv(
         TRANSACTIONS_MERGED,
-        usecols=["transaction_id", "device_id", "ip_int", "signup_time",
-                 "purchase_time", "class"],
+        usecols=lambda column: column in {
+            "transaction_id", "device_id", "ip_int", "signup_time", "purchase_time", "class",
+        },
     )
     merged["purchase_time"] = pd.to_datetime(merged["purchase_time"], utc=True)
     merged["signup_time"] = pd.to_datetime(merged["signup_time"], utc=True)
-    merged = merged.sort_values("purchase_time").reset_index(drop=True)
+    merged = cast(pd.DataFrame, merged.sort_values(by=["purchase_time"])).reset_index(drop=True)
 
     flags = cohort_flags(merged)
     burst = flags["is_instant_purchase"].eq(1)
     echo = flags["device_in_burst"].eq(1) | flags["ip_in_burst"].eq(1)
-    clean = merged[~(burst | echo)].sort_values(
-        ["purchase_time", "transaction_id"]
-    ).copy()
+    clean = cast(
+        pd.DataFrame,
+        merged.loc[~(burst | echo)]
+        .sort_values(by=["purchase_time", "transaction_id"])
+        .copy(),
+    )
 
     grouped = clean.groupby("device_id", sort=False)
     clean["next_time"] = grouped["purchase_time"].shift(-1)
     clean["next_class"] = grouped["class"].shift(-1)
     pairs = clean[clean["next_time"].notna()].copy()
     gap_days = (
-        pairs["next_time"] - pairs["purchase_time"]
-    ).dt.total_seconds().to_numpy() / 86400.0
+        cast(pd.Series, pairs["next_time"] - pairs["purchase_time"])
+        .dt.total_seconds()
+        .to_numpy()
+        / 86400.0
+    )
 
     sizes = clean.groupby("device_id").size()
     ip_repeated = int((merged.groupby("ip_int").size() >= 2).sum())
@@ -132,7 +140,8 @@ def _device_gap() -> dict:
 def _split_stats(features: pd.DataFrame) -> dict:
     """Row counts and burst share for the random split used in experiment 4."""
     merged = pd.read_csv(
-        TRANSACTIONS_MERGED, usecols=["transaction_id", "signup_time", "purchase_time"]
+        TRANSACTIONS_MERGED,
+        usecols=lambda column: column in {"transaction_id", "signup_time", "purchase_time"},
     )
     burst_by_id = (
         pd.Series(instant_purchase_flag(merged).to_numpy(), index=merged["transaction_id"])
@@ -141,21 +150,31 @@ def _split_stats(features: pd.DataFrame) -> dict:
     )
     source = features.copy()
     source["is_burst"] = (
-        source["transaction_id"].map(burst_by_id).fillna(False).astype(bool)
+        cast(pd.Series, source["transaction_id"])
+        .map(burst_by_id.to_dict())
+        .fillna(False)
+        .astype(bool)
     )
 
     def split(frame: pd.DataFrame) -> pd.DataFrame:
         _, rest = train_test_split(
-            frame, test_size=0.30, stratify=frame["class"], random_state=RANDOM_SEED
+            cast(pd.DataFrame, frame),
+            test_size=0.30,
+            stratify=cast(pd.Series, frame["class"]),
+            random_state=RANDOM_SEED,
         )
         _, test = train_test_split(
-            rest, test_size=0.50, stratify=rest["class"], random_state=RANDOM_SEED
+            cast(pd.DataFrame, rest),
+            test_size=0.50,
+            stratify=cast(pd.Series, cast(pd.DataFrame, rest)["class"]),
+            random_state=RANDOM_SEED,
         )
-        return test
+        return cast(pd.DataFrame, test)
 
     random_test = split(source)
-    noburst_test = split(source[~source["is_burst"]])
-    chrono_test = features[features["split"] == "test"]
+    noburst_source = cast(pd.DataFrame, source.loc[~source["is_burst"]])
+    noburst_test = split(noburst_source)
+    chrono_test = cast(pd.DataFrame, features.loc[features["split"] == "test"])
 
     return {
         "random_rows": len(random_test),
@@ -172,9 +191,9 @@ def _split_stats(features: pd.DataFrame) -> dict:
 
 def _two_track_mix(features: pd.DataFrame, cols: list[str], threshold: float) -> dict:
     part = features[features["split"] == "test"].reset_index(drop=True)
-    y = part["class"].to_numpy()
+    y = cast(pd.Series, part["class"]).to_numpy()
     s = joblib.load(MODEL_PIPELINE).predict_proba(part[cols].astype(float))[:, 1]
-    new = part["users_per_device"].eq(1).to_numpy()
+    new = cast(pd.Series, part["users_per_device"]).eq(1).to_numpy()
     flagged = s >= threshold
     return {
         "review_n": int((flagged & ~new).sum()),
@@ -292,10 +311,11 @@ def main() -> None:
             "|---|---:|---:|---:|",
         ]
         for _, r in chrono.iterrows():
-            if r["imbalance"] == "none" and not pd.isna(r["class_weight"]):
+            if r["imbalance"] == "none" and not bool(pd.isna(r["class_weight"])):
                 label = "`class_weight='balanced'` (champion)"
             else:
-                label = labels.get(r["imbalance"], r["imbalance"])
+                imbalance_name = str(r["imbalance"])
+                label = labels.get(imbalance_name, imbalance_name)
             lines.append(
                 f"| {label} | "
                 f"{float(r['valid_pr_auc']):.4f} | {float(r['test_pr_auc']):.4f} | "
@@ -644,9 +664,9 @@ coincidence; choosing it would be cheating by selecting on the test set.
 |---|---:|
 | Configurations tried | {len(exhaustive)} |
 | Model families | {exhaustive['family'].nunique()} |
-| Champion validation PR-AUC | {float(champ_row['valid_pr_auc']):.4f} |
-| Best validation candidate | `{best_valid['name']}` ({float(best_valid['valid_pr_auc']):.4f}) |
-| Best test candidate | `{best_test['name']}` ({float(best_test['test_pr_auc']):.4f}) |
+| Champion validation PR-AUC | {float(cast(float, champ_row['valid_pr_auc'])):.4f} |
+| Best validation candidate | `{best_valid['name']}` ({float(cast(float, best_valid['valid_pr_auc'])):.4f}) |
+| Best test candidate | `{best_test['name']}` ({float(cast(float, best_test['test_pr_auc'])):.4f}) |
 | Candidates with higher test PR-AUC than the champion | {len(test_better)} |
 | — of those, worse on validation (test-set selection risk) | {len(test_only)} |
 | — of those, also better on validation | {len(both_better)} |
@@ -654,13 +674,13 @@ coincidence; choosing it would be cheating by selecting on the test set.
 **What it means.**
 
 - The best validation candidate, `hgb_cw_21`, gains
-  {float(best_valid['valid_pr_auc']) - float(champ_row['valid_pr_auc']):+.4f} at seed 42.
+  {float(cast(float, best_valid['valid_pr_auc'])) - float(cast(float, champ_row['valid_pr_auc'])):+.4f} at seed 42.
   That looks promising, but it does not survive reseeding: across seeds 42–46 it is
   {seed_cw_delta:+.4f} vs the champion (experiment 6), far inside one standard deviation.
 - {len(test_better)} candidates score higher than the champion on test. {len(test_only)}
   of them are worse on validation, including the best test candidate
-  `{best_test['name']}` ({float(best_test['valid_pr_auc']):.4f} validation vs
-  {float(champ_row['valid_pr_auc']):.4f}). Picking one of those because of its test score
+  `{best_test['name']}` ({float(cast(float, best_test['valid_pr_auc'])):.4f} validation vs
+  {float(cast(float, champ_row['valid_pr_auc'])):.4f}). Picking one of those because of its test score
   would be selecting on the test set.
 - The other {len(both_better)} are slightly better on both splits, but their validation
   gains are also inside seed noise. The largest of them, `hgb_cw_21`, is the candidate

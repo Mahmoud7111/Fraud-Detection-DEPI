@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -47,10 +48,13 @@ from src.config import FEATURES_CSV, RANDOM_SEED, TRANSACTIONS_MERGED
 from src.evaluation import evaluate
 from src.modeling.pipeline import NON_FEATURE_COLUMNS, build_preprocessor
 
+XGBClassifier: Any = None
 try:
-    from xgboost import XGBClassifier
+    from xgboost import XGBClassifier as _XGBClassifier
+    XGBClassifier = _XGBClassifier
     HAS_XGB = True
 except Exception:  # pragma: no cover
+    XGBClassifier = None
     HAS_XGB = False
 
 ID_COLS = {"purchase_time"}
@@ -115,7 +119,7 @@ def fit_and_score(
 
 
 def hgb(**kw):
-    params = dict(
+    model = HistGradientBoostingClassifier(
         max_iter=250,
         learning_rate=0.05,
         max_leaf_nodes=15,
@@ -124,8 +128,7 @@ def hgb(**kw):
         class_weight="balanced",
         random_state=RANDOM_SEED,
     )
-    params.update(kw)
-    return HistGradientBoostingClassifier(**params)
+    return model.set_params(**kw)
 
 
 def add_interactions(X: pd.DataFrame) -> pd.DataFrame:
@@ -149,7 +152,8 @@ def main() -> None:
     global BASE_FEATURES
     df = pd.read_csv(FEATURES_CSV)
     meta = pd.read_csv(
-        TRANSACTIONS_MERGED, usecols=["transaction_id", "purchase_time"]
+        TRANSACTIONS_MERGED,
+        usecols=lambda column: column in {"transaction_id", "purchase_time"},
     ).drop_duplicates("transaction_id")
     df = df.merge(meta, on="transaction_id", how="left")
 
@@ -159,7 +163,11 @@ def main() -> None:
     test = df[df["split"] == "test"].copy()
 
     y_train, y_valid, y_test = train["class"], valid["class"], test["class"]
-    X_train, X_valid, X_test = train[BASE_FEATURES], valid[BASE_FEATURES], test[BASE_FEATURES]
+    X_train, X_valid, X_test = (
+        cast(pd.DataFrame, train.loc[:, BASE_FEATURES]),
+        cast(pd.DataFrame, valid.loc[:, BASE_FEATURES]),
+        cast(pd.DataFrame, test.loc[:, BASE_FEATURES]),
+    )
     print(f"rows: train={len(train):,} valid={len(valid):,} test={len(test):,} | features={len(BASE_FEATURES)}")
 
     results: list[dict] = []
@@ -293,7 +301,7 @@ def main() -> None:
            X_test=X_test[counts_only], y_test=y_test)
 
     # 8. Time-decay sample weights (recent training rows matter more)
-    times = pd.to_datetime(train["purchase_time"], utc=True, errors="coerce")
+    times = cast(pd.Series, pd.to_datetime(train["purchase_time"], utc=True, errors="coerce"))
     age_days = (times.max() - times).dt.total_seconds().to_numpy() / 86400.0
     age_days = np.nan_to_num(age_days, nan=0.0)
     for half_life in (30, 90, 180):
@@ -305,9 +313,9 @@ def main() -> None:
 
     # 9. Separate new-device / shared-device models
     def regime_scores(model_new, model_shared):
-        new_tr = X_train["users_per_device"].eq(1).to_numpy()
-        new_va = X_valid["users_per_device"].eq(1).to_numpy()
-        new_te = X_test["users_per_device"].eq(1).to_numpy()
+        new_tr = cast(pd.Series, X_train["users_per_device"]).eq(1).to_numpy()
+        new_va = cast(pd.Series, X_valid["users_per_device"]).eq(1).to_numpy()
+        new_te = cast(pd.Series, X_test["users_per_device"]).eq(1).to_numpy()
         scores = {}
         for tag, mask, X, y in (
             ("valid", new_va, X_valid, y_valid),
@@ -355,7 +363,7 @@ def main() -> None:
 
     # 10. IsolationForest anomaly score as an extra feature
     imputer = SimpleImputer(strategy="median").fit(X_train)
-    iso = IsolationForest(n_estimators=100, max_samples=256, contamination="auto",
+    iso = IsolationForest(n_estimators=100, max_samples=cast(Any, 256), contamination="auto",
                           n_jobs=-1, random_state=RANDOM_SEED).fit(imputer.transform(X_train[y_train == 0]))
     def with_iso(X):
         out = X.copy()
@@ -375,6 +383,7 @@ def main() -> None:
     print("ensemble members:", [(r["family"], r["name"], round(r["valid_pr_auc"], 4)) for r in chosen])
 
     def add_ensemble(label, score_fn):
+        assert BASE_FEATURES is not None
         v = score_fn([r["valid_scores"] for r in chosen])
         t = score_fn([r["test_scores"] for r in chosen])
         vm, tm = evaluate(y_valid, v), evaluate(y_test, t)

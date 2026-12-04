@@ -21,6 +21,7 @@ Run:
     pytest tests/test_scoring_parity.py
 """
 import ipaddress
+from typing import cast
 
 import numpy as np
 import pandas as pd
@@ -154,7 +155,7 @@ class TestRawFeatureDerivation:
         assert err1 != "" and "browser" in err1
         assert pd.isna(result["risk_score"].iloc[1])
         assert not bool(result["review_flag"].iloc[1])
-        assert bool((result["error"].iloc[[0, 2]] == "").all())
+        assert bool((result["error"].take([0, 2]) == "").all())
 
 
 class TestErrorRows:
@@ -292,7 +293,12 @@ class TestParityWithRealPipeline:
         sc._spec = {c: "float" for c in FEATURE_COLUMNS}  # pyright: ignore[reportPrivateUsage]
 
         # one row per unique IP, like the real C2 lookup table
-        lookup = merged[["ip_int", "lookup_status", "proxy", "hosting", "country"]].drop_duplicates("ip_int").copy()
+        lookup = cast(
+            pd.DataFrame,
+            merged.loc[:, ["ip_int", "lookup_status", "proxy", "hosting", "country"]]
+            .drop_duplicates(subset=["ip_int"])
+            .copy(),
+        )
         name_map = pd.DataFrame({"geo_country": ["United States"], "cpi_country": ["United States"]})
         cpi = pd.DataFrame({"country": ["United States"], "cpi_score": [64.0]})
 
@@ -300,10 +306,10 @@ class TestParityWithRealPipeline:
             "order_ref", "user_id", "signup_time", "purchase_time", "purchase_value",
             "device_id", "source", "browser", "sex", "age", "ip_address",
         ]].copy()
-        batch["signup_time"] = batch["signup_time"].dt.strftime("%Y-%m-%d %H:%M:%S")
-        batch["purchase_time"] = batch["purchase_time"].dt.strftime("%Y-%m-%d %H:%M:%S")
+        batch["signup_time"] = cast(pd.Series, batch["signup_time"]).dt.strftime("%Y-%m-%d %H:%M:%S")
+        batch["purchase_time"] = cast(pd.Series, batch["purchase_time"]).dt.strftime("%Y-%m-%d %H:%M:%S")
 
-        result = score_orders(batch, history=merged.head(30), ip_lookup=lookup,
+        result = score_orders(cast(pd.DataFrame, batch), history=cast(pd.DataFrame, merged.head(30)), ip_lookup=lookup,
                               country_map=name_map, cpi=cpi)
         online_scores = result["risk_score"].to_numpy(dtype=float)
         assert not np.isnan(online_scores).any(), "every scored row must get a score"
@@ -354,7 +360,7 @@ class TestParityWithSavedModel:
             .reset_index()
         )
 
-        result = score_orders(batch, history=history)
+        result = score_orders(cast(pd.DataFrame, batch), history=cast(pd.DataFrame, history))
         online = result["risk_score"].to_numpy(dtype=float)
         assert not np.isnan(online).any()
         assert np.allclose(online, offline_scores[: len(batch)], atol=1e-9)

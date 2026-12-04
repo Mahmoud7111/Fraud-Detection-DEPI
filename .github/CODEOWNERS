@@ -10,7 +10,8 @@
 /src/features.py               @dev-a
 /src/scoring.py                @dev-a
 /src/evaluation.py             @dev-a
-/environment.yml               @dev-a
+/environment-dev.yml           @dev-a
+/requirements.txt              @dev-a
 /scripts/01_collect_ips.py     @dev-a
 /scripts/02_scrape_cpi.py      @dev-a
 /scripts/03_build_dataset.py   @dev-a

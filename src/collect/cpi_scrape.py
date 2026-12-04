@@ -11,6 +11,7 @@ Usage (from scripts/02_scrape_cpi.py):
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import cast
 
 import pandas as pd
 import requests
@@ -118,12 +119,12 @@ def scrape_cpi(
         )
         cpi_table["cpi_year"] = current_year
 
-    result = cpi_table[["country", "cpi_year", "cpi_score"]].copy()
+    result = cast(pd.DataFrame, cpi_table.loc[:, ["country", "cpi_year", "cpi_score"]].copy())
     result["cpi_score"] = pd.to_numeric(result["cpi_score"], errors="coerce")
     result.dropna(subset=["country", "cpi_score"], inplace=True)
 
     if target_year is not None:
-        result = result[result["cpi_year"] == target_year]
+        result = cast(pd.DataFrame, result.loc[result["cpi_year"] == target_year].copy())
 
     result["source_url"]  = url
     result["scraped_at"]  = datetime.now(timezone.utc).isoformat()

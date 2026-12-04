@@ -15,6 +15,8 @@ The single source of truth for the feature list is docs/features.md.
 Update that file whenever this module changes.
 """
 import logging
+from typing import cast
+
 import pandas as pd
 import numpy as np
 from src.config import FEATURES_CSV
@@ -101,11 +103,11 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
 
     # ── Temporal features ──────────────────────────────────────────────────────
     out["seconds_since_signup"] = (
-        df["purchase_time"] - df["signup_time"]
-    ).dt.total_seconds().clip(lower=0)
+        cast(pd.Series, df["purchase_time"] - df["signup_time"]).dt.total_seconds().clip(lower=0)
+    )
 
-    out["hour_of_day"]  = df["purchase_time"].dt.hour
-    out["day_of_week"]  = df["purchase_time"].dt.dayofweek   # 0 = Monday
+    out["hour_of_day"]  = cast(pd.Series, df["purchase_time"]).dt.hour
+    out["day_of_week"]  = cast(pd.Series, df["purchase_time"]).dt.dayofweek   # 0 = Monday
 
     # ── Transaction value and demographics ────────────────────────────────────
     out["purchase_value"] = df["purchase_value"]
@@ -125,8 +127,8 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
 
     # ── IP / country features (may be missing for failed lookups) ─────────────
     out["ip_lookup_ok"] = df["ip_lookup_ok"].astype(int)
-    out["is_proxy"]     = pd.to_numeric(df["proxy"],   errors="coerce").fillna(0).astype(int)
-    out["is_hosting"]   = pd.to_numeric(df["hosting"], errors="coerce").fillna(0).astype(int)
+    out["is_proxy"]     = cast(pd.Series, pd.to_numeric(df["proxy"], errors="coerce")).fillna(0).astype(int)
+    out["is_hosting"]   = cast(pd.Series, pd.to_numeric(df["hosting"], errors="coerce")).fillna(0).astype(int)
     out["cpi_score"]    = df["cpi_score"]          # NaN where unmatched
     out["cpi_matched"]  = df["cpi_matched"].astype(int)
 

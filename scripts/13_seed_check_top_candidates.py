@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -58,7 +59,7 @@ def main() -> None:
         min_samples_leaf=50,
         l2_regularization=1.0,
     )
-    candidates = {
+    candidates: dict[str, dict[str, Any]] = {
         "champion": dict(base, class_weight="balanced"),
         "cw_21": dict(base, class_weight={0: 1, 1: 21}),
         "leaves7_500": dict(
@@ -98,13 +99,13 @@ def main() -> None:
             )
 
     frame = pd.DataFrame(rows)
-    summary = frame.groupby("candidate").agg(
+    summary = cast(pd.DataFrame, frame.groupby("candidate").agg(
         valid_mean=("valid_pr_auc", "mean"),
         valid_std=("valid_pr_auc", "std"),
         test_mean=("test_pr_auc", "mean"),
         test_std=("test_pr_auc", "std"),
         top1_mean=("test_top1_%", "mean"),
-    )
+    ))
     summary["valid_mean"] = summary["valid_mean"].round(4)
     summary["valid_std"] = summary["valid_std"].round(4)
     summary["test_mean"] = summary["test_mean"].round(4)

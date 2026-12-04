@@ -4,7 +4,7 @@
 #
 # Streamlit Community Cloud installs this file automatically.
 # Training-only packages (mlflow, xgboost, pytest, matplotlib, seaborn,
-# jupyter) are deliberately NOT here — they are not needed to serve the app.
+# jupyter) are deliberately NOT here - they are not needed to serve the app.
 
 streamlit==1.65.0
 pandas==2.3.3

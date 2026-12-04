@@ -1,4 +1,5 @@
 name: fraud-detection
+# Local development environment. Streamlit Community Cloud uses requirements.txt.
 channels:
   - conda-forge
   - defaults

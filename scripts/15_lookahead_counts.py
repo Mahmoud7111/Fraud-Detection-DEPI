@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -60,13 +61,6 @@ from src.modeling.pipeline import (
     choose_threshold,
 )
 
-CHAMPION_PARAMS = dict(
-    max_iter=250,
-    learning_rate=0.05,
-    max_leaf_nodes=15,
-    min_samples_leaf=50,
-    l2_regularization=1.0,
-)
 SEEDS = [42, 43, 44, 45, 46]
 HOURS = [0, 24, 48, None]          # None = unlimited within split
 H_LABEL = {0: "H = 0 (checkout baseline)", 24: "H = 24 h",
@@ -82,12 +76,15 @@ def _prefix_distinct_users(
     this dataset (verified in docs/data_audit.md), but the cumulative distinct
     count is used regardless so the definition is honest.
     """
-    work = df[["transaction_id", key, "user_id", "purchase_time", "split"]].copy()
-    work = work.sort_values([key, "purchase_time", "transaction_id"])
+    work = cast(
+        pd.DataFrame,
+        df.loc[:, ["transaction_id", key, "user_id", "purchase_time", "split"]].copy(),
+    )
+    work = work.sort_values(by=[key, "purchase_time", "transaction_id"])
     key_values = work[key].astype(str).to_numpy()
     times = work["purchase_time"].to_numpy(dtype="datetime64[ns]").astype("int64")
     ends = (
-        work["split"].map(split_end)
+        work["split"].map(lambda split: cast(pd.Series, split_end).loc[split])
         .to_numpy(dtype="datetime64[ns]").astype("int64")
     )
     if hours is None:
@@ -143,8 +140,10 @@ def main() -> None:
 
     merged = pd.read_csv(
         TRANSACTIONS_MERGED,
-        usecols=["transaction_id", "user_id", "device_id", "ip_int",
-                 "purchase_time", "signup_time", "class"],
+        usecols=lambda column: column in {
+            "transaction_id", "user_id", "device_id", "ip_int",
+            "purchase_time", "signup_time", "class",
+        },
     )
     merged["purchase_time"] = pd.to_datetime(merged["purchase_time"], utc=True)
     merged["signup_time"] = pd.to_datetime(merged["signup_time"], utc=True)
@@ -181,7 +180,7 @@ def main() -> None:
         "H=0 IP counts do not reproduce features.csv"
     print("H=0 reproduction: device and IP counts match features.csv exactly")
 
-    split_end = base.groupby("split")["purchase_time"].max()
+    split_end = cast(pd.Series, base.groupby("split")["purchase_time"].max())
 
     # Pre-compute counts for every H. Counts do not depend on the seed.
     counts: dict[tuple[int | None, str], np.ndarray] = {}
@@ -207,16 +206,29 @@ def main() -> None:
         frame["users_per_ip"] = counts[(hours, "ip")]
 
         for seed in SEEDS:
-            parts = {tag: frame[frame["split"] == tag] for tag in ("train", "valid", "test")}
-            X = {tag: parts[tag][feature_cols] for tag in parts}
-            y = {tag: parts[tag]["class"].to_numpy() for tag in parts}
+            parts = {
+                tag: cast(pd.DataFrame, frame.loc[frame["split"] == tag])
+                for tag in ("train", "valid", "test")
+            }
+            X = {
+                tag: cast(pd.DataFrame, parts[tag].loc[:, feature_cols])
+                for tag in parts
+            }
+            y = {
+                tag: cast(pd.Series, parts[tag]["class"]).to_numpy()
+                for tag in parts
+            }
 
             pipeline = Pipeline([
                 ("preprocessor", build_preprocessor(scaler=None, feature_cols=feature_cols)),
                 ("clf", HistGradientBoostingClassifier(
+                    max_iter=250,
+                    learning_rate=0.05,
+                    max_leaf_nodes=15,
+                    min_samples_leaf=50,
+                    l2_regularization=1.0,
                     class_weight="balanced",
                     random_state=seed,
-                    **CHAMPION_PARAMS,
                 )),
             ])
             pipeline.fit(X["train"], y["train"])
@@ -284,28 +296,28 @@ def main() -> None:
 
     # ── H selection on validation only ───────────────────────────────────────
     all_rows = summary[summary.cohort == "all"].set_index("H_hours")
-    baseline_mean = all_rows.loc[0, "valid_pr_auc_mean"]
-    baseline_std = all_rows.loc[0, "valid_pr_auc_std"]
-    candidates = []
+    baseline_mean = cast(float, all_rows.loc[0, "valid_pr_auc_mean"])
+    baseline_std = cast(float, all_rows.loc[0, "valid_pr_auc_std"])
+    candidates: list[dict[str, Any]] = []
     for hours in (24, 48, "unlimited"):
-        delta = all_rows.loc[hours, "valid_pr_auc_mean"] - baseline_mean
+        delta = cast(float, all_rows.loc[hours, "valid_pr_auc_mean"]) - baseline_mean
         candidates.append({
             "H": H_LABEL[None if hours == "unlimited" else hours],
             "valid_delta": delta,
             "beats_one_std": bool(delta > baseline_std),
         })
-    best = max(candidates, key=lambda c: c["valid_delta"])
-    improved = bool(best["valid_delta"] > baseline_std)
-    test_baseline = all_rows.loc[0, "test_pr_auc_mean"]
+    best = max(candidates, key=lambda c: cast(float, c["valid_delta"]))
+    improved = bool(cast(float, best["valid_delta"]) > baseline_std)
+    test_baseline = cast(float, all_rows.loc[0, "test_pr_auc_mean"])
     deltas = {
         hours: (
-            all_rows.loc[hours, "valid_pr_auc_mean"] - baseline_mean,
-            all_rows.loc[hours, "test_pr_auc_mean"] - test_baseline,
+            cast(float, all_rows.loc[hours, "valid_pr_auc_mean"]) - baseline_mean,
+            cast(float, all_rows.loc[hours, "test_pr_auc_mean"]) - test_baseline,
         )
         for hours in (24, 48, "unlimited")
     }
-    valid_echo = int(split_counts.loc["valid", "echo"])
-    test_echo = int(split_counts.loc["test", "echo"])
+    valid_echo = cast(int, split_counts.loc["valid", "echo"])
+    test_echo = cast(int, split_counts.loc["test", "echo"])
 
     # ── render the report ────────────────────────────────────────────────────
     def md_table(frame: pd.DataFrame, cohort: str) -> str:
@@ -325,12 +337,19 @@ def main() -> None:
             )
         return "\n".join(lines)
 
-    per_seed = results[results.cohort == "all"][
-        ["H_label", "seed", "valid_pr_auc", "test_pr_auc"]
-    ].pivot(index="seed", columns="H_label", values="test_pr_auc")
-    per_seed_valid = results[results.cohort == "all"][
-        ["H_label", "seed", "valid_pr_auc"]
-    ].pivot(index="seed", columns="H_label", values="valid_pr_auc")
+    all_results = cast(pd.DataFrame, results.loc[results["cohort"] == "all"])
+    per_seed = cast(
+        pd.DataFrame,
+        all_results.loc[:, ["H_label", "seed", "valid_pr_auc", "test_pr_auc"]].pivot(
+            index="seed", columns="H_label", values="test_pr_auc"
+        ),
+    )
+    per_seed_valid = cast(
+        pd.DataFrame,
+        all_results.loc[:, ["H_label", "seed", "valid_pr_auc"]].pivot(
+            index="seed", columns="H_label", values="valid_pr_auc"
+        ),
+    )
 
     def seed_table(frame: pd.DataFrame) -> str:
         ordered = [H_LABEL[h] for h in HOURS]
@@ -433,8 +452,8 @@ If that assertion fails the script stops. It did not fail.
 
 {md_table(summary, "ex_burst")}
 
-The January-2015 burst is **train-only**: valid contains {int(split_counts.loc["valid", "burst"])} burst rows and
-test contains {int(split_counts.loc["test", "burst"])}. The ex-burst view also removes ordinary rows that reuse a
+The January-2015 burst is **train-only**: valid contains {cast(int, split_counts.loc["valid", "burst"])} burst rows and
+test contains {cast(int, split_counts.loc["test", "burst"])}. The ex-burst view also removes ordinary rows that reuse a
 burst device/IP: **{valid_echo}** in valid and **{test_echo}** in test. That is why the
 ex-burst values differ from the all-rows values by a few thousandths, not because the
 burst is in the test set. The ex-burst columns are reported because the evaluation plan

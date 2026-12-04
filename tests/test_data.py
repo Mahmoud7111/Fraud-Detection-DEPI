@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 from src.common.io import load_raw
 from src.config import SAMPLE_TRANSACTIONS
+from src.prep.merge import merge_ip
 
 RAW_COLS = {
     "transaction_id", "user_id", "signup_time", "purchase_time",
@@ -58,6 +59,22 @@ class TestLoadRaw:
 
 class TestMergedRowCount:
     """The merged dataset must not silently drop rows (Contract C4)."""
+
+    def test_ip_merge_preserves_numeric_boolean_flags(self):
+        clean = pd.DataFrame({"transaction_id": [0, 1], "ip_int": [10, 20]})
+        lookup = pd.DataFrame({
+            "ip_int": [10, 20],
+            "lookup_status": ["success", "success"],
+            "country": ["US", "DE"],
+            "country_code": ["US", "DE"],
+            "proxy": [1, 0],
+            "hosting": [0, 1],
+        })
+
+        merged = merge_ip(clean, lookup)
+
+        assert merged["proxy"].tolist() == [1, 0]
+        assert merged["hosting"].tolist() == [0, 1]
 
     def test_row_count_preserved_after_ip_merge(self):
         """Simulate a left-join and assert no rows are added or removed."""

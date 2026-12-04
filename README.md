@@ -63,7 +63,8 @@ Held-out test set: **22,668 orders**, 1,034 frauds (4.56%).
 
 ```text
 fraud-detection/
-├── environment.yml             # Conda environment definition
+├── environment-dev.yml         # Local Conda development environment
+├── requirements.txt            # Streamlit runtime dependencies
 ├── README.md                   # Project overview, setup, and instructions
 ├── .gitignore                  # Git ignore rules (protects data/ and credentials)
 ├── .github/
@@ -106,7 +107,7 @@ fraud-detection/
 ├── models/                     # Champion pipeline, input spec, threshold, *.csv.gz lookups
 ├── dashboard/                  # Historical EDA dashboard (Streamlit + static HTML)
 │   ├── analysis.py             # Shared table builders
-│   ├── streamlit_dashboard.py  # Live page, falls back to the snapshot
+│   ├── streamlit_dashboard.py  # Historical overview and model-results renderers
 │   ├── snapshot.py             # Build/load dashboard/output/snapshot.json
 │   └── output/snapshot.json    # Committed deployment data (19 KB)
 ├── app/                        # Live prediction application (Stage A: CSV & single order)
@@ -145,7 +146,7 @@ fraud-detection/
 
 1. Open your terminal (or Miniforge / Anaconda Prompt):
    ```bash
-   conda env create -f environment.yml
+   conda env create -f environment-dev.yml
    conda activate fraud-detection
    ```
 
@@ -200,8 +201,8 @@ and Dev E the held-out metrics for the dashboard.
 
 ## Deployment (T6.4)
 
-One Streamlit app, `app/main.py`, with two pages: **Order Screening** and **Historical Dashboard**
-(which includes the T6.1 model-results tab).
+One Streamlit app, `app/main.py`, with three pages: **Order Screening**, **Historical Overview**,
+and **Model Results**. The historical dashboard keeps its category tabs within the overview page.
 
 A deployed checkout has no `data/` directory, so three things are committed on purpose:
 
@@ -227,8 +228,9 @@ the deployed page shows the same figures.
 ### Streamlit Community Cloud
 
 Create **one** app: repository, branch, main file path `app/main.py`. `requirements.txt` holds the
-pinned runtime dependencies and is installed automatically. No secrets or environment variables are
-needed.
+pinned runtime dependencies and is installed automatically. The local Conda manifest is named
+`environment-dev.yml`, so Community Cloud uses the smaller runtime requirements instead. No secrets
+or environment variables are needed.
 
 **Acceptance check (T6.4):** open the public URL on a phone or another machine, score
 `app/sample_batch.csv`, and confirm scores are real decimals rather than the `0.500` placeholder.
@@ -246,7 +248,7 @@ mistaken for a real one.
 
 | Task | Description | Owner | Status |
 |---|---|---|---|
-| T1.1 | Repo, structure, `environment.yml`, CI, PR template, CODEOWNERS | **A** | ✅ Done |
+| T1.1 | Repo, structure, `environment-dev.yml`, CI, PR template, CODEOWNERS | **A** | ✅ Done |
 | T1.2 | Profile primary data (shape, dtypes, nulls, balance, IPs, dates) | **A** | ✅ Done — 151,112 rows, 9.36% fraud, 143,510 unique IPs |
 | T1.3 | Write and sign `docs/contracts.md` | All | ⏸ Written — needs team sign-off |
 | T1.4 | Send instructor questions with real data profile | **D** | ⏸ Not sent yet |

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -70,28 +71,41 @@ def load_frame() -> tuple[pd.DataFrame, list[str]]:
     feature_cols = [c for c in df.columns if c not in NON_FEATURE_COLUMNS]
 
     tx = pd.read_csv(
-        TRANSACTIONS_MERGED, usecols=["transaction_id", "signup_time", "purchase_time"]
+        TRANSACTIONS_MERGED,
+        usecols=lambda column: column in {"transaction_id", "signup_time", "purchase_time"},
     )
     burst = instant_purchase_flag(tx)
-    burst_by_id = pd.Series(burst.to_numpy(), index=tx["transaction_id"]).groupby(level=0).max()
-    df["is_burst"] = df["transaction_id"].map(burst_by_id).fillna(False).astype(bool)
+    burst_by_id = cast(
+        pd.Series,
+        pd.Series(burst.to_numpy(), index=tx["transaction_id"]).groupby(level=0).max(),
+    )
+    transaction_ids = cast(pd.Series, df["transaction_id"])
+    df["is_burst"] = transaction_ids.map(burst_by_id).fillna(False).astype(bool)
     return df, feature_cols
 
 
 def split_frame(df: pd.DataFrame, strategy: str) -> dict[str, pd.DataFrame]:
     """Return train/valid/test frames for a split strategy."""
     if strategy in {"chronological", "chronological_noburst"}:
-        source = df[~df["is_burst"]] if strategy == "chronological_noburst" else df
-        return {tag: source[source["split"] == tag].copy() for tag in ("train", "valid", "test")}
+        source = cast(pd.DataFrame, df.loc[~df["is_burst"]]) if strategy == "chronological_noburst" else df
+        return {
+            tag: cast(pd.DataFrame, source.loc[source["split"] == tag].copy())
+            for tag in ("train", "valid", "test")
+        }
 
-    source = df[~df["is_burst"]] if strategy == "random_noburst" else df
+    source = cast(pd.DataFrame, df.loc[~df["is_burst"]]) if strategy == "random_noburst" else df
     train, rest = train_test_split(
         source, test_size=0.30, stratify=source["class"], random_state=RANDOM_SEED
     )
+    rest = cast(pd.DataFrame, rest)
     valid, test = train_test_split(
         rest, test_size=0.50, stratify=rest["class"], random_state=RANDOM_SEED
     )
-    return {"train": train.copy(), "valid": valid.copy(), "test": test.copy()}
+    return {
+        "train": cast(pd.DataFrame, train.copy()),
+        "valid": cast(pd.DataFrame, valid.copy()),
+        "test": cast(pd.DataFrame, test.copy()),
+    }
 
 
 def resample(
@@ -102,8 +116,8 @@ def resample(
         return X, y
 
     pos, neg = y == 1, y == 0
-    X_pos, y_pos = X[pos], y[pos]
-    X_neg, y_neg = X[neg], y[neg]
+    X_pos, y_pos = cast(pd.DataFrame, X.loc[pos]), cast(pd.Series, y.loc[pos])
+    X_neg, y_neg = cast(pd.DataFrame, X.loc[neg]), cast(pd.Series, y.loc[neg])
 
     if strategy == "down_1to1":
         X_neg = X_neg.sample(n=len(y_pos), random_state=seed)
@@ -119,7 +133,7 @@ def resample(
 
     X_out = pd.concat([X_pos, X_neg]).sample(frac=1.0, random_state=seed)
     y_out = y.loc[X_out.index]
-    return X_out, y_out
+    return cast(pd.DataFrame, X_out), cast(pd.Series, y_out)
 
 
 def top_share(y_true: np.ndarray, scores: np.ndarray, share: float) -> tuple[int, int, float]:
@@ -239,9 +253,9 @@ def main() -> None:
 
         row = run_one(
             split_name,
-            train[feature_cols], train["class"],
-            valid[feature_cols], valid["class"],
-            test[feature_cols], test["class"],
+            cast(pd.DataFrame, train.loc[:, feature_cols]), cast(pd.Series, train["class"]),
+            cast(pd.DataFrame, valid.loc[:, feature_cols]), cast(pd.Series, valid["class"]),
+            cast(pd.DataFrame, test.loc[:, feature_cols]), cast(pd.Series, test["class"]),
             test["is_burst"].to_numpy(),
             resample_name, class_weight,
         )

@@ -36,10 +36,7 @@ from src.config import (  # noqa: E402
     TRANSACTIONS_MERGED as MERGED_CSV,
 )
 
-try:
-    from dashboard import analysis as an
-except ImportError:  # running as a plain script: dashboard/ is on sys.path
-    import analysis as an
+from dashboard import analysis as an  # noqa: E402
 
 BAR = "#3B5BDB"
 BAR_LIGHT = "#A5B4FC"
@@ -100,16 +97,34 @@ def rate_bar(table, title, overall, *, axis_title="", horizontal=False):
     else:
         fig = go.Figure(go.Bar(x=names, y=rate_pct, **common))
 
-    ref = dict(line_dash="dash", line_color=GREY, line_width=1, layer="below")
+    ref = dict(line=dict(dash="dash", color=GREY, width=1), layer="below")
     if horizontal:
         fig.update_xaxes(range=[0, top], title="Fraud rate (%)")
         fig.update_yaxes(autorange="reversed", title=axis_title)
-        fig.add_vline(x=overall * 100, **ref)
+        fig.add_shape(
+            type="line",
+            x0=overall * 100,
+            x1=overall * 100,
+            y0=0,
+            y1=1,
+            xref="x",
+            yref="paper",
+            **ref,
+        )
         height = 140 + 32 * len(table)
     else:
         fig.update_yaxes(range=[0, top], title="Fraud rate (%)")
         fig.update_xaxes(title=axis_title)
-        fig.add_hline(y=overall * 100, **ref)
+        fig.add_shape(
+            type="line",
+            x0=0,
+            x1=1,
+            y0=overall * 100,
+            y1=overall * 100,
+            xref="paper",
+            yref="y",
+            **ref,
+        )
         height = 380
     fig.update_layout(
         template="plotly_white",
@@ -145,13 +160,15 @@ def rate_and_volume(table, title, overall, *, axis_title=""):
         row=1,
         col=1,
     )
-    fig.add_hline(
-        y=overall * 100,
-        row=1,
-        col=1,
-        line_dash="dash",
-        line_color=GREY,
-        line_width=1,
+    fig.add_shape(
+        type="line",
+        x0=0,
+        x1=1,
+        y0=overall * 100,
+        y1=overall * 100,
+        xref="x domain",
+        yref="y",
+        line=dict(dash="dash", color=GREY, width=1),
         layer="below",
     )
     fig.add_trace(

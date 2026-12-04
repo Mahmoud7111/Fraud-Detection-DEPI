@@ -381,7 +381,7 @@ Stage B starts only after Stage A works end-to-end and the instructor confirms t
 
 | Person | Owns | Reviewed by |
 |---|---|---|
-| **Dev A** | Bootstrap of `src/common/`, `src/collect/`, `src/prep/`, `src/features.py`, `src/scoring.py`, `src/evaluation.py`, `scripts/01`–`04`, `docs/contracts.md`, `docs/cleaning_log.md`, `docs/split_strategy.md`, `docs/data_sources.md` (file owner), `environment.yml`, `.github/`, `tests/` | C |
+| **Dev A** | Bootstrap of `src/common/`, `src/collect/`, `src/prep/`, `src/features.py`, `src/scoring.py`, `src/evaluation.py`, `scripts/01`–`04`, `docs/contracts.md`, `docs/cleaning_log.md`, `docs/split_strategy.md`, `docs/data_sources.md` (file owner), `environment-dev.yml`, `requirements.txt`, `.github/`, `tests/` | C |
 | **Dev B** | `docs/data_sources.md` T2.3 comparison + review, `data/interim/country_name_map.csv` review, review of `src/collect/cpi_scrape.py` | C |
 | **Dev C** | Maintains `src/prep/`, `src/features.py`, `src/scoring.py`, `docs/features.md`, `docs/feature_availability.md` (T1.5, with E), `tests/test_data.py`, `tests/test_features.py`, `tests/test_scoring.py`, `tests/fixtures/` | D |
 | **Dev D** | `src/modeling/`, `scripts/05_train.py`, `models/`, `docs/evaluation_plan.md`, `docs/model_card.md`, `docs/instructor_answers.md`, `README.md` (T7.1) | E |

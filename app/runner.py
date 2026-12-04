@@ -22,12 +22,14 @@ How it works
 from __future__ import annotations
 
 import io
+import json
+from typing import cast
 
 import numpy as np
 import pandas as pd
 
 from app.validation import validate_headers, validate_rows
-from src.config import MODEL_PIPELINE as MODEL_FILE, ROOT, SAMPLE_BATCH
+from src.config import MODEL_PIPELINE as MODEL_FILE, ROOT, SAMPLE_BATCH, THRESHOLD_JSON
 
 MAX_ROWS = 10_000  # keeps the free hosting tier responsive
 PLACEHOLDER_SCORE = 0.5
@@ -47,6 +49,14 @@ NO_MODEL_NOTE = (
 # --------------------------------------------------------------------------
 def model_available() -> bool:
     return MODEL_FILE.exists()
+
+
+def review_threshold() -> float | None:
+    """The validation-chosen flag threshold, or None when no model is packaged."""
+    try:
+        return float(json.loads(THRESHOLD_JSON.read_text(encoding="utf-8"))["threshold"])
+    except (OSError, KeyError, TypeError, ValueError):
+        return None
 
 
 def read_orders(source) -> pd.DataFrame:
@@ -80,7 +90,7 @@ def describe_problems(orders: pd.DataFrame) -> pd.DataFrame:
     orders = ensure_order_ref(orders)
     columns = ["row", "order_ref", "problems", "blocks_scoring"]
     if validate_headers(orders):
-        return pd.DataFrame(columns=columns)
+        return pd.DataFrame(columns=pd.Index(columns))
     checked = validate_rows(orders)
     table = pd.DataFrame(
         {
@@ -90,8 +100,9 @@ def describe_problems(orders: pd.DataFrame) -> pd.DataFrame:
         }
     )
     table = table[table["problems"] != ""].copy()
-    table["blocks_scoring"] = table["problems"].map(_blocks_scoring)
-    return table[columns].reset_index(drop=True)
+    problems = cast(pd.Series, table["problems"])
+    table["blocks_scoring"] = problems.map(_blocks_scoring)
+    return cast(pd.DataFrame, table.loc[:, columns].reset_index(drop=True))
 
 
 # --------------------------------------------------------------------------
@@ -127,14 +138,9 @@ def run_scoring(orders: pd.DataFrame, use_model: bool | None = None) -> tuple[pd
     want_model = model_available() if use_model is None else use_model
     info = {"mode": "model" if want_model else "placeholder", "note": "", "rows": n}
 
-    result = pd.DataFrame(
-        {
-            "order_ref": orders["order_ref"].to_numpy(),
-            "risk_score": np.full(n, np.nan),
-            "review_flag": np.zeros(n, dtype=bool),
-            "error": [""] * n,
-        }
-    )
+    scores = np.full(n, np.nan)
+    flags = np.zeros(n, dtype=bool)
+    errors = [""] * n
 
     header_problems = validate_headers(orders)
     if header_problems:
@@ -146,7 +152,7 @@ def run_scoring(orders: pd.DataFrame, use_model: bool | None = None) -> tuple[pd
         blocked = np.array([_blocks_scoring(text) for text in problems], dtype=bool)
 
     for i in np.flatnonzero(blocked):
-        result.at[i, "error"] = problems[i]
+        errors[int(i)] = problems[int(i)]
 
     ready_idx = np.flatnonzero(~blocked)
     if len(ready_idx):
@@ -157,16 +163,28 @@ def run_scoring(orders: pd.DataFrame, use_model: bool | None = None) -> tuple[pd
             except Exception as exc:  # the model is there but failed: show the failure, not fake scores
                 message = f"scoring failed: {type(exc).__name__}: {exc}"
                 for i in ready_idx:
-                    result.at[i, "error"] = message
+                    errors[int(i)] = message
                 info["note"] = f"The model could not score this batch ({type(exc).__name__}: {exc})."
                 scored = None
         else:
             scored = _placeholder(ready)
             info["note"] = NO_MODEL_NOTE
         if scored is not None:
-            result.loc[ready_idx, "risk_score"] = pd.to_numeric(scored["risk_score"], errors="coerce").to_numpy()
-            result.loc[ready_idx, "review_flag"] = scored["review_flag"].fillna(False).astype(bool).to_numpy()
-            result.loc[ready_idx, "error"] = scored["error"].fillna("").astype(str).to_numpy()
+            risk_scores = cast(pd.Series, pd.to_numeric(scored["risk_score"], errors="coerce"))
+            review_flags = cast(pd.Series, scored["review_flag"])
+            scores[ready_idx] = risk_scores.to_numpy()
+            flags[ready_idx] = review_flags.fillna(False).astype(bool).to_numpy()
+            for position, message in zip(ready_idx, scored["error"].fillna("").astype(str)):
+                errors[int(position)] = message
+
+    result = pd.DataFrame(
+        {
+            "order_ref": orders["order_ref"].to_numpy(),
+            "risk_score": scores,
+            "review_flag": flags,
+            "error": errors,
+        }
+    )
 
     if info["mode"] == "placeholder":
         result["rank"] = pd.array([pd.NA] * n, dtype="Int64")  # equal scores carry no ranking
@@ -176,7 +194,13 @@ def run_scoring(orders: pd.DataFrame, use_model: bool | None = None) -> tuple[pd
     result = result[RESULT_COLUMNS].copy()
     if "class" in orders.columns:
         result["actual_class"] = orders["class"].to_numpy()  # demo files only: the true label
-    result = result.sort_values("rank", kind="stable", na_position="last").reset_index(drop=True)
+    result["_input_order"] = np.arange(n)
+    result = (
+        cast(pd.DataFrame, result)
+        .sort_values(by=["rank", "_input_order"], na_position="last")
+        .drop(columns="_input_order")
+        .reset_index(drop=True)
+    )
 
     info["scored"] = int(result["risk_score"].notna().sum())
     info["flagged"] = int(result["review_flag"].sum())

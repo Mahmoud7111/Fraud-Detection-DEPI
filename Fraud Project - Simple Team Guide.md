@@ -155,7 +155,7 @@ Naming: `NN_topic_<initial>.ipynb` → e.g. `04_eda_A.ipynb`, `05_model_B.ipynb`
 4. The file formats (contracts) do not change unless all five agree.
 5. Reusable code goes in `src/`, not only in notebooks.
 6. Data files never go into git. Scripts rebuild them.
-7. New package? Add it to `environment.yml` in a pull request.
+7. New package? Add local development packages to `environment-dev.yml` and deployed runtime packages to `requirements.txt` in a pull request.
 8. Blocked? Say so in the chat the same day.
 
 ## Open decisions

@@ -22,7 +22,7 @@ def batch() -> pd.DataFrame:
     """
     raw = runner.read_orders(runner.SAMPLE_BATCH)
     problems = runner.describe_problems(raw)
-    blocked = problems.loc[problems["blocks_scoring"], "row"] - 1
+    blocked = (problems.loc[problems["blocks_scoring"], "row"] - 1).to_list()
     clean = raw.drop(index=blocked).reset_index(drop=True)
     assert len(clean) >= 3, "the sample batch needs at least 3 valid rows"
     return clean
@@ -48,9 +48,9 @@ def test_placeholder_scores_keep_every_row_and_disable_ranking(batch):
     results, info = runner.run_scoring(batch, use_model=False)
     assert len(results) == len(batch)
     assert info["mode"] == "placeholder"
-    assert (results["risk_score"] == runner.PLACEHOLDER_SCORE).all()
-    assert results["rank"].isna().all()
-    assert not results["review_flag"].any()
+    assert bool((results["risk_score"] == runner.PLACEHOLDER_SCORE).all())
+    assert bool(results["rank"].isna().all())
+    assert not bool(results["review_flag"].any())
     assert set(results["order_ref"]) == set(batch["order_ref"])
 
 
@@ -83,7 +83,7 @@ def test_blocked_row_stays_with_error_and_no_score(batch):
 def test_missing_required_column_blocks_every_row(batch):
     results, info = runner.run_scoring(batch.drop(columns=["ip_address"]), use_model=False)
     assert len(results) == len(batch)
-    assert results["risk_score"].isna().all()
+    assert bool(results["risk_score"].isna().all())
     assert results["error"].str.contains("missing column: ip_address").all()
     assert info["scored"] == 0
 
@@ -93,9 +93,9 @@ def test_age_outside_range_is_a_warning_not_a_blocker(batch):
     young.loc[0, "age"] = 17
     problems = runner.describe_problems(young)
     assert (problems["row"] == 1).any()  # the age warning is reported
-    assert not problems["blocks_scoring"].any()
+    assert not bool(problems["blocks_scoring"].any())
     results, _ = runner.run_scoring(young, use_model=False)
-    assert results["risk_score"].notna().all()
+    assert bool(results["risk_score"].notna().all())
 
 
 def test_describe_problems_numbers_rows_from_one(batch):
@@ -154,16 +154,16 @@ def test_model_failure_is_reported_and_never_replaced_by_placeholder(batch, monk
     monkeypatch.setattr("src.scoring.score_orders", boom)
     results, info = runner.run_scoring(batch, use_model=True)
     assert len(results) == len(batch)
-    assert results["risk_score"].isna().all()
-    assert results["error"].str.contains("model file is corrupt").all()
+    assert bool(results["risk_score"].isna().all())
+    assert bool(results["error"].str.contains("model file is corrupt").all())
     assert "could not score" in info["note"]
 
 
 def test_scorer_returning_wrong_row_count_is_an_error_not_a_misalignment(batch, monkeypatch):
     monkeypatch.setattr("src.scoring.score_orders", lambda orders: _fake_scorer(orders).iloc[:-1])
     results, _ = runner.run_scoring(batch, use_model=True)
-    assert results["risk_score"].isna().all()
-    assert results["error"].str.contains("scorer returned").all()
+    assert bool(results["risk_score"].isna().all())
+    assert bool(results["error"].str.contains("scorer returned").all())
 
 
 def test_default_mode_follows_whether_the_model_file_exists(batch, monkeypatch, tmp_path):

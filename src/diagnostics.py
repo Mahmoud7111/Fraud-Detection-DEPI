@@ -28,6 +28,7 @@ See docs/data_audit.md for the full evidence.
 from __future__ import annotations
 
 import logging
+from typing import cast
 
 import numpy as np
 import pandas as pd
@@ -88,8 +89,8 @@ def cohort_flags(df: pd.DataFrame) -> pd.DataFrame:
             raise KeyError(f"cohort_flags() requires column {col!r}")
 
     burst = instant_purchase_flag(df)
-    burst_devices = set(df.loc[burst, "device_id"].dropna())
-    burst_ips = set(df.loc[burst, "ip_int"].dropna())
+    burst_devices = df.loc[burst, "device_id"].dropna().tolist()
+    burst_ips = df.loc[burst, "ip_int"].dropna().tolist()
 
     echo_device = df["device_id"].isin(burst_devices) & ~burst
     echo_ip = df["ip_int"].isin(burst_ips) & ~burst
@@ -145,6 +146,8 @@ def cohort_report(df: pd.DataFrame, target: str = "class") -> pd.DataFrame:
 
     overall = pd.DataFrame(
         {"n": [len(y)], "positives": [int(y.sum())], "rate_pct": [round(100 * y.mean(), 2)]},
-        index=["all"],
+        index=pd.Index(["all"]),
     )
-    return pd.concat([table.astype({"n": int, "positives": int}), overall])
+    table["n"] = table["n"].astype("int64")
+    table["positives"] = table["positives"].astype("int64")
+    return cast(pd.DataFrame, pd.concat([table, overall]))

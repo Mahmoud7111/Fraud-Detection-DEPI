@@ -37,7 +37,8 @@ logger = logging.getLogger(__name__)
 def _already_done(output_path: Path) -> set:
     """Return the set of ip_int values already written to the output file."""
     if output_path.exists():
-        return set(pd.read_csv(output_path, usecols=["ip_int"])["ip_int"].tolist())
+        frame = pd.read_csv(output_path, usecols=lambda column: column == "ip_int")
+        return set(frame["ip_int"].tolist())
     return set()
 
 

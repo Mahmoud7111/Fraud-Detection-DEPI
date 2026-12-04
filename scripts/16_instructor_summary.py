@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -99,10 +100,15 @@ def _reproduce_split(source: pd.DataFrame) -> dict[str, pd.DataFrame]:
     train, rest = train_test_split(
         source, test_size=0.30, stratify=source["class"], random_state=RANDOM_SEED
     )
+    rest = cast(pd.DataFrame, rest)
     valid, test = train_test_split(
         rest, test_size=0.50, stratify=rest["class"], random_state=RANDOM_SEED
     )
-    return {"train": train, "valid": valid, "test": test}
+    return {
+        "train": cast(pd.DataFrame, train),
+        "valid": cast(pd.DataFrame, valid),
+        "test": cast(pd.DataFrame, test),
+    }
 
 
 def main() -> None:
@@ -112,16 +118,20 @@ def main() -> None:
     model = joblib.load(MODEL_PIPELINE)
 
     # ── burst / burst-echo cohorts (same diagnostics the eval plan uses) ──────
-    merged = pd.read_csv(
+    merged = cast(pd.DataFrame, pd.read_csv(
         TRANSACTIONS_MERGED,
-        usecols=["transaction_id", "device_id", "ip_int", "signup_time", "purchase_time"],
-    )
-    burst_by_id = (
+        usecols=lambda column: column in {
+            "transaction_id", "device_id", "ip_int", "signup_time", "purchase_time"
+        },
+    ))
+    burst_by_id = cast(
+        pd.Series,
         pd.Series(instant_purchase_flag(merged).to_numpy(), index=merged["transaction_id"])
         .groupby(level=0)
-        .max()
+        .max(),
     )
-    is_burst = features["transaction_id"].map(burst_by_id).fillna(False).astype(bool)
+    transaction_ids = cast(pd.Series, features["transaction_id"])
+    is_burst = transaction_ids.map(burst_by_id).fillna(False).astype(bool)
 
     flags = cohort_flags(
         features.merge(
@@ -164,7 +174,7 @@ def main() -> None:
         )
     imb = pd.read_csv(imb_path)
 
-    source = features.copy()
+    source = cast(pd.DataFrame, features.copy())
     source["is_burst"] = is_burst.to_numpy()
     random_split = _reproduce_split(source)
     random_test = random_split["test"]
@@ -177,7 +187,9 @@ def main() -> None:
         raise SystemExit("scripts/11 output has no random/balanced row")
     random_row = random_rows.iloc[0]
 
-    noburst_split = _reproduce_split(source[~source["is_burst"]])
+    noburst_split = _reproduce_split(
+        cast(pd.DataFrame, source.loc[~source["is_burst"]])
+    )
     noburst_test = noburst_split["test"]
     noburst_row = imb[
         (imb.split == "random_noburst")

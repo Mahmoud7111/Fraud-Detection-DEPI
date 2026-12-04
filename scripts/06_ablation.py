@@ -34,6 +34,8 @@ Run:
     python scripts/06_ablation.py
     python scripts/06_ablation.py --output-json ablation.json
 """
+from typing import cast
+
 import argparse
 import json
 import logging
@@ -44,6 +46,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import mlflow
+import pandas as pd
 
 from src.modeling.experiments.random_forest import random_forest_candidates
 from src.modeling.pipeline import fit_experiment, load_splits
@@ -118,9 +121,9 @@ def run_ablation() -> list[dict]:
         _, _, metrics = fit_experiment(
             f"ablation_{name}",
             _champion(),
-            X_train[keep],
+            cast(pd.DataFrame, X_train.loc[:, keep]),
             y_train,
-            X_valid[keep],
+            cast(pd.DataFrame, X_valid.loc[:, keep]),
             y_valid,
             scaler=None,
             extra_params={

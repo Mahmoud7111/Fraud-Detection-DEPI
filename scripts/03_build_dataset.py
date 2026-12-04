@@ -22,6 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import logging
+from typing import cast
 import pandas as pd
 from src.common.io import load_raw
 from src.common.ips import series_to_ip_int
@@ -38,7 +39,8 @@ if __name__ == "__main__":
     logger.info("Raw rows loaded: %d", len(df))
 
     # Add ip_int before cleaning (needed for the merge key)
-    df["ip_int"] = series_to_ip_int(df["ip_address"].fillna(0))
+    ip_values = cast(pd.Series, df["ip_address"].fillna(0))
+    df["ip_int"] = series_to_ip_int(ip_values)
 
     # T3.1 — Clean
     clean_df = clean(df)

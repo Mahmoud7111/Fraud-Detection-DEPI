@@ -62,4 +62,6 @@ def test_model_block_is_optional(tmp_path):
     df = _frame(tmp_path, ROWS[:1])
     path = tmp_path / "snapshot.json"
     snap.save(snap.build(an, df), path)
-    assert snap.load(path)["model"] == {}
+    payload = snap.load(path)
+    assert payload is not None
+    assert payload["model"] == {}

@@ -12,6 +12,7 @@ Run:
 import numpy as np
 import pandas as pd
 import pytest
+from typing import cast
 from unittest.mock import MagicMock
 
 import src.scoring as sc
@@ -82,7 +83,7 @@ class TestScoreOrdersContract:
     def test_rank_1_has_highest_score(self):
         self._patch_model([0.3, 0.9, 0.5, 0.1, 0.7])
         result = score_orders(_make_orders())
-        top = result["risk_score"][result["rank"] == 1].iloc[0]
+        top = cast(pd.Series, result["risk_score"][result["rank"] == 1]).iloc[0]
         assert top == result["risk_score"].max()
 
 
@@ -124,7 +125,7 @@ class TestFeatureConstructionGuard:
         self._patch(score=0.6)
         result = score_orders(self._raw_orders(), **self._empty_lookups())
         assert (result["error"] == "").all()
-        assert result["risk_score"].notna().all()
+        assert bool(result["risk_score"].notna().all())
         assert result["risk_score"].iloc[0] == pytest.approx(0.6)
 
     def test_foreign_frame_raises_a_clear_error(self):

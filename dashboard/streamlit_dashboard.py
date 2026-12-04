@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Literal, cast
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:  # `streamlit run` only puts the script folder on the path
@@ -23,16 +24,10 @@ if str(ROOT) not in sys.path:  # `streamlit run` only puts the script folder on 
 import pandas as pd  # noqa: E402
 import plotly.express as px  # noqa: E402
 import streamlit as st  # noqa: E402
-from streamlit.errors import StreamlitAPIException  # noqa: E402
 
 from dashboard import analysis as an  # noqa: E402
 from dashboard import snapshot as snap  # noqa: E402
 from src.config import TRANSACTIONS_CLEAN, TRANSACTIONS_MERGED  # noqa: E402
-
-try:
-    st.set_page_config(page_title="Historical fraud dashboard", page_icon="📊", layout="wide")
-except StreamlitAPIException:
-    pass
 
 BAR_COLOR = "#1f4e79"
 LIGHT_COLOR = "#9ecae1"  # groups with fewer than MIN_ORDERS orders
@@ -177,7 +172,15 @@ def _snapshot_model(snapshot_model: dict) -> None:
 
     numeric = sorted((k, v) for k, v in metrics.items() if isinstance(v, (int, float)))
     with st.expander("All metrics"):
-        st.dataframe(pd.DataFrame(numeric, columns=["metric", "value"]), hide_index=True)
+        st.dataframe(
+            pd.DataFrame(
+                {
+                    "metric": [key for key, _ in numeric],
+                    "value": [value for _, value in numeric],
+                }
+            ),
+            hide_index=True,
+        )
         for key in ("confusion", "frauds_in_top_k"):
             if isinstance(metrics.get(key), dict):
                 st.markdown(f"**{key}**")
@@ -222,12 +225,19 @@ def model_tab(snapshot_model: dict | None = None) -> None:
     scores = _pipeline().predict_proba(X_test)[:, 1]
     metrics = evaluate(y_test, scores, threshold=threshold)
 
-    ids = pd.read_csv(FEATURES_CSV, usecols=["transaction_id", "split"])
-    test_ids = ids[ids["split"] == "test"]["transaction_id"].to_numpy()
+    ids = pd.read_csv(
+        FEATURES_CSV,
+        usecols=lambda column: column in {"transaction_id", "split"},
+    )
+    test_ids = cast(
+        pd.Series,
+        ids.loc[ids["split"] == "test", "transaction_id"],
+    ).to_numpy()
+    test_labels = cast(pd.Series, pd.Series(y_test)).reset_index(drop=True).to_numpy()
     results = pd.DataFrame(
         {
             "transaction_id": test_ids,
-            "class": y_test.reset_index(drop=True).to_numpy(),
+            "class": test_labels,
             "risk_score": scores,
         }
     )
@@ -245,7 +255,15 @@ def model_tab(snapshot_model: dict | None = None) -> None:
 
     numeric = sorted((k, v) for k, v in metrics.items() if isinstance(v, (int, float)))
     with st.expander("All metrics"):
-        st.dataframe(pd.DataFrame(numeric, columns=["metric", "value"]), hide_index=True)
+        st.dataframe(
+            pd.DataFrame(
+                {
+                    "metric": [key for key, _ in numeric],
+                    "value": [value for _, value in numeric],
+                }
+            ),
+            hide_index=True,
+        )
         for key in ("confusion", "frauds_in_top_k"):
             if isinstance(metrics.get(key), dict):
                 st.markdown(f"**{key}**")
@@ -254,100 +272,122 @@ def model_tab(snapshot_model: dict | None = None) -> None:
     left, right = st.columns(2)
     with left:
         st.markdown("**Flagged orders (highest risk first, top 20)**")
-        st.dataframe(results[results["flagged"]].nlargest(20, "risk_score"), hide_index=True)
+        flagged = cast(pd.DataFrame, results.loc[results["flagged"]])
+        st.dataframe(flagged.nlargest(20, ["risk_score"]), hide_index=True)
     with right:
         st.markdown("**Missed frauds (highest scores, top 20)**")
         missed = results[(results["class"] == 1) & ~results["flagged"]]
-        st.dataframe(missed.nlargest(20, "risk_score"), hide_index=True)
+        st.dataframe(cast(pd.DataFrame, missed).nlargest(20, ["risk_score"]), hide_index=True)
 
 
-# --------------------------------------------------------------------------
-# Page
-# --------------------------------------------------------------------------
-st.title("Historical fraud dashboard")
-st.caption("Descriptive only: these rates describe past orders and are not model inputs.")
+def render(view: Literal["overview", "model"]) -> None:
+    """Render one unified-app page without executing page content at import time."""
+    if view == "model":
+        payload = snap.load()
+        snapshot_model = payload.get("model") if payload is not None else None
+        model_tab(snapshot_model or None)
+        return
 
-source = _source()
-snapshot_model: dict = {}
-
-if source is not None:
-    df = load(str(source))
-    A = an
-    overall = an.overview(df)
-    data_label = source.name
-else:
-    payload = snap.load()
-    if payload is None:
-        st.error(
-            "No data file found and no dashboard snapshot. Build the data "
-            "(run scripts/03_build_dataset.py) or the snapshot "
-            "(run scripts/10_export_dashboard_snapshot.py), then reload this page."
-        )
-        st.stop()
-    df = None
-    A = _SnapshotAnalysis(payload)
-    overall = payload["overview"]
-    snapshot_model = payload.get("model") or {}
-    data_label = f"{payload.get('source') or 'snapshot'} (precomputed snapshot)"
-
-overall_rate = overall["fraud_rate"]
-
-
-def has_column(name: str) -> bool:
-    """True when this run has the column (live data) or the table (snapshot)."""
-    if df is not None:
-        # snapshot table name -> dataframe column name
-        return {"cpi": "cpi_score"}.get(name, name) in df.columns
-    return A.has(name)
-
-
-st.sidebar.markdown("**Data**")
-st.sidebar.write(data_label)
-st.sidebar.write(f"{overall['orders']:,} orders")
-st.sidebar.write(f"{overall['first_purchase']:%Y-%m-%d} to {overall['last_purchase']:%Y-%m-%d}")
-
-a, b, c, d = st.columns(4)
-a.metric("Orders", f"{overall['orders']:,}")
-b.metric("Frauds", f"{overall['frauds']:,}")
-c.metric("Fraud rate", f"{overall_rate * 100:.2f}%")
-d.metric("Purchases from", f"{overall['first_purchase']:%Y-%m-%d}")
-
-tab_customer, tab_age_value, tab_timing, tab_devices, tab_ip, tab_model = st.tabs(
-    ["Customer and channel", "Age and order value", "Timing", "Shared devices", "IP and country", "Model results"]
-)
-
-with tab_customer:
-    section(A.by_category(df, "browser"), "Fraud rate by browser", overall_rate, "browser")
-    section(A.by_category(df, "source"), "Fraud rate by source", overall_rate, "source")
-    section(A.by_category(df, "sex"), "Fraud rate by sex", overall_rate, "sex")
-
-with tab_age_value:
-    section(A.by_age(df), "Fraud rate by age band", overall_rate, "age")
-    section(A.by_purchase_value(df), "Fraud rate by purchase value (equal-size bands)", overall_rate, "value")
-
-with tab_timing:
-    st.info(
-        "Orders where signup and purchase are within one second are all fraud in this dataset. "
-        "Do not use the gap as a rule on its own."
-    )
-    section(A.by_signup_gap(df), "Fraud rate by time from signup to purchase", overall_rate, "gap")
-    section(A.by_hour(df), "Fraud rate by hour of purchase", overall_rate, "hour")
-    section(A.by_month(df), "Fraud rate by month of purchase", overall_rate, "month")
-
-with tab_devices:
-    section(A.by_device_sharing(df), "Fraud rate by number of users on the same device", overall_rate, "users")
-
-with tab_ip:
-    if has_column("country"):
-        section(A.by_country(df), "Fraud rate by country (top 15 by orders)", overall_rate, "country")
+    source = _source()
+    if source is not None:
+        df = load(str(source))
+        snapshot_analysis = None
+        overall = an.overview(df)
+        data_label = source.name
     else:
-        st.info("Country data is only in the merged file (transactions_merged.csv). Build it to see this tab.")
-    if has_column("proxy"):
-        section(A.by_flag(df, "proxy"), "Fraud rate for proxy IPs", overall_rate, "proxy")
-    if has_column("hosting"):
-        section(A.by_flag(df, "hosting"), "Fraud rate for hosting / datacenter IPs", overall_rate, "hosting")
-    if has_column("cpi"):
-        section(A.by_cpi(df), "Fraud rate by country corruption score (CPI)", overall_rate, "CPI band")
+        payload = snap.load()
+        if payload is None:
+            st.error(
+                "No data file found and no dashboard snapshot. Build the data "
+                "(run scripts/03_build_dataset.py) or the snapshot "
+                "(run scripts/10_export_dashboard_snapshot.py), then reload this page."
+            )
+            return
+        df = pd.DataFrame()
+        snapshot_analysis = _SnapshotAnalysis(payload)
+        overall = payload["overview"]
+        data_label = f"{payload.get('source') or 'snapshot'} (precomputed snapshot)"
 
-with tab_model:
-    model_tab(snapshot_model)
+    analysis = an if snapshot_analysis is None else snapshot_analysis
+    overall_rate = overall["fraud_rate"]
+
+    def has_column(name: str) -> bool:
+        if snapshot_analysis is None:
+            column = {"cpi": "cpi_score"}.get(name, name)
+            return column in df.columns
+        return snapshot_analysis.has(name)
+
+    st.title("Historical overview")
+    st.caption("Descriptive only: these rates describe past orders and are not model inputs.")
+    st.sidebar.markdown("**Data**")
+    st.sidebar.write(data_label)
+    st.sidebar.write(f"{overall['orders']:,} orders")
+    st.sidebar.write(f"{overall['first_purchase']:%Y-%m-%d} to {overall['last_purchase']:%Y-%m-%d}")
+
+    a, b, c, d = st.columns(4)
+    a.metric("Orders", f"{overall['orders']:,}")
+    b.metric("Frauds", f"{overall['frauds']:,}")
+    c.metric("Fraud rate", f"{overall_rate * 100:.2f}%")
+    d.metric("Purchases from", f"{overall['first_purchase']:%Y-%m-%d}")
+
+    tab_customer, tab_age_value, tab_timing, tab_devices, tab_ip = st.tabs(
+        ["Customer and channel", "Age and order value", "Timing", "Shared devices", "IP and country"]
+    )
+
+    with tab_customer:
+        section(analysis.by_category(df, "browser"), "Fraud rate by browser", overall_rate, "browser")
+        section(analysis.by_category(df, "source"), "Fraud rate by source", overall_rate, "source")
+        section(analysis.by_category(df, "sex"), "Fraud rate by sex", overall_rate, "sex")
+
+    with tab_age_value:
+        section(analysis.by_age(df), "Fraud rate by age band", overall_rate, "age")
+        section(
+            analysis.by_purchase_value(df),
+            "Fraud rate by purchase value (equal-size bands)",
+            overall_rate,
+            "value",
+        )
+
+    with tab_timing:
+        st.info(
+            "Orders where signup and purchase are within one second are all fraud in this dataset. "
+            "Do not use the gap as a rule on its own."
+        )
+        section(analysis.by_signup_gap(df), "Fraud rate by time from signup to purchase", overall_rate, "gap")
+        section(analysis.by_hour(df), "Fraud rate by hour of purchase", overall_rate, "hour")
+        section(analysis.by_month(df), "Fraud rate by month of purchase", overall_rate, "month")
+
+    with tab_devices:
+        section(
+            analysis.by_device_sharing(df),
+            "Fraud rate by number of users on the same device",
+            overall_rate,
+            "users",
+        )
+
+    with tab_ip:
+        if has_column("country"):
+            section(analysis.by_country(df), "Fraud rate by country (top 15 by orders)", overall_rate, "country")
+        else:
+            st.info("Country data is only in the merged file (transactions_merged.csv). Build it to see this tab.")
+        if has_column("proxy"):
+            section(analysis.by_flag(df, "proxy"), "Fraud rate for proxy IPs", overall_rate, "proxy")
+        if has_column("hosting"):
+            section(
+                analysis.by_flag(df, "hosting"),
+                "Fraud rate for hosting / datacenter IPs",
+                overall_rate,
+                "hosting",
+            )
+        if has_column("cpi"):
+            section(analysis.by_cpi(df), "Fraud rate by country corruption score (CPI)", overall_rate, "CPI band")
+
+
+if __name__ == "__main__":
+    from streamlit.errors import StreamlitAPIException
+
+    try:
+        st.set_page_config(page_title="Historical fraud dashboard", page_icon="📊", layout="wide")
+    except StreamlitAPIException:
+        pass
+    render("overview")

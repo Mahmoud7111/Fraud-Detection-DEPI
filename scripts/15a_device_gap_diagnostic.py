@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -44,32 +45,34 @@ def _fmt_duration(hours: float) -> str:
 
 def _pair_table(frame: pd.DataFrame, key: str) -> pd.DataFrame:
     """Consecutive same-``key`` pairs, ordered by (purchase_time, transaction_id)."""
-    ordered = frame.sort_values(["purchase_time", "transaction_id"]).copy()
+    ordered = cast(
+        pd.DataFrame,
+        frame.sort_values(by=["purchase_time", "transaction_id"]).copy(),
+    )
     grouped = ordered.groupby(key, sort=False)
     ordered["next_time"] = grouped["purchase_time"].shift(-1)
     ordered["next_class"] = grouped["class"].shift(-1)
     ordered["next_transaction_id"] = grouped["transaction_id"].shift(-1)
-    pairs = ordered[ordered["next_time"].notna()].copy()
+    pairs = cast(pd.DataFrame, ordered.loc[ordered["next_time"].notna()].copy())
     pairs["gap_seconds"] = (
-        pairs["next_time"] - pairs["purchase_time"]
-    ).dt.total_seconds()
-    return pairs
+        cast(pd.Series, pairs["next_time"] - pairs["purchase_time"]).dt.total_seconds()
+    )
+    return cast(pd.DataFrame, pairs)
 
 
 def _stats(frame: pd.DataFrame, key: str, label: str, cohort_mask: pd.Series) -> dict:
     """Gap distribution and pair fraud rates for one key."""
-    f = frame[cohort_mask].copy()
-    sizes = f.groupby(key).size()
-    repeated = set(sizes[sizes >= 2].index)
-    pairs = _pair_table(f, key)
+    f = cast(pd.DataFrame, frame.loc[cohort_mask].copy())
+    sizes = cast(pd.Series, f.groupby(key).size())
+    pairs = _pair_table(cast(pd.DataFrame, f), key)
 
-    gaps = pairs["gap_seconds"].to_numpy()
+    gaps = cast(pd.Series, pairs["gap_seconds"]).to_numpy()
     gaps_h = gaps / HOUR
     return {
         "label": label,
         "rows": len(f),
-        "groups": int(f[key].nunique()),
-        "groups_2plus": int(len(repeated)),
+        "groups": int(cast(pd.Series, f[key]).nunique()),
+        "groups_2plus": int((sizes >= 2).sum()),
         "pairs": len(pairs),
         "min_h": float(np.min(gaps_h)) if len(gaps_h) else np.nan,
         "p25_h": float(np.percentile(gaps_h, 25)) if len(gaps_h) else np.nan,

@@ -7,6 +7,7 @@ Run:
     pytest tests/test_diagnostics.py
 """
 import datetime
+from typing import cast
 
 import pandas as pd
 import pytest
@@ -63,7 +64,7 @@ class TestInstantPurchaseFlag:
     def test_mixed_timezone_input_is_handled(self):
         """One naive + one aware timestamp must not raise."""
         df = _make_df([("d1", 1, 1, 1)])
-        df["signup_time"] = df["signup_time"].dt.tz_localize(None)
+        df["signup_time"] = cast(pd.Series, df["signup_time"]).dt.tz_localize(None)
         assert instant_purchase_flag(df).tolist() == [True]
 
 
@@ -103,8 +104,8 @@ class TestCohortReport:
         report = cohort_report(df)
         cohorts = report.drop(index="all")
         assert cohorts["n"].sum() == len(df)
-        assert int(report.loc["all", "n"]) == len(df)
-        assert int(report.loc["all", "positives"]) == int(df["class"].sum())
+        assert int(cast(int, report.loc["all", "n"])) == len(df)
+        assert int(cast(int, report.loc["all", "positives"])) == int(df["class"].sum())
 
     def test_reports_fraud_rate_per_cohort(self):
         df = _make_df([

@@ -15,6 +15,7 @@ point-in-time features and must not be fed to a model.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 import pandas as pd
@@ -54,9 +55,9 @@ def load_transactions(path: str | Path) -> pd.DataFrame:
     for col in ("signup_time", "purchase_time"):
         df[col] = pd.to_datetime(df[col], errors="coerce", utc=True)
 
-    df["gap_seconds"] = (df["purchase_time"] - df["signup_time"]).dt.total_seconds()
-    df["purchase_hour"] = df["purchase_time"].dt.hour.astype("Int64")
-    df["purchase_month"] = df["purchase_time"].dt.strftime("%Y-%m")
+    df["gap_seconds"] = cast(pd.Series, df["purchase_time"] - df["signup_time"]).dt.total_seconds()
+    df["purchase_hour"] = cast(pd.Series, df["purchase_time"]).dt.hour.astype("Int64")
+    df["purchase_month"] = cast(pd.Series, df["purchase_time"]).dt.strftime("%Y-%m")
     return df
 
 
@@ -65,19 +66,21 @@ def load_transactions(path: str | Path) -> pd.DataFrame:
 # --------------------------------------------------------------------------
 def rate_table(df: pd.DataFrame, by: str | pd.Series) -> pd.DataFrame:
     """Orders, frauds and fraud rate per group. Rows with a missing group are dropped."""
-    key = df[by] if isinstance(by, str) else by
-    out = (
-        df[TARGET]
+    key = cast(pd.Series, df[by]) if isinstance(by, str) else by
+    target = cast(pd.Series, df[TARGET])
+    out = cast(
+        pd.DataFrame,
+        target
         .groupby(key, observed=True)
         .agg(orders="size", frauds="sum")
-        .reset_index()
+        .reset_index(),
     )
     out.columns = ["group", "orders", "frauds"]
     out["group"] = out["group"].astype(str)
     out["frauds"] = out["frauds"].astype(int)
     out["fraud_rate"] = out["frauds"] / out["orders"]
     out["low_n"] = out["orders"] < MIN_ORDERS
-    return out[["group", "orders", "frauds", "fraud_rate", "low_n"]]
+    return cast(pd.DataFrame, out.loc[:, ["group", "orders", "frauds", "fraud_rate", "low_n"]])
 
 
 def overview(df: pd.DataFrame) -> dict:
@@ -91,8 +94,8 @@ def overview(df: pd.DataFrame) -> dict:
         "first_purchase": df["purchase_time"].min(),
         "last_purchase": df["purchase_time"].max(),
         "bad_timestamps": int(df["purchase_time"].isna().sum() + df["signup_time"].isna().sum()),
-        "country_rows": int(df["country"].notna().sum()) if "country" in df else None,
-        "cpi_rows": int(pd.to_numeric(df["cpi_score"], errors="coerce").notna().sum())
+        "country_rows": int(cast(pd.Series, df["country"]).notna().sum()) if "country" in df else None,
+        "cpi_rows": int(cast(pd.Series, pd.to_numeric(df["cpi_score"], errors="coerce")).notna().sum())
         if "cpi_score" in df
         else None,
     }
@@ -109,52 +112,52 @@ def by_category(df: pd.DataFrame, column: str) -> pd.DataFrame:
 
 def by_age(df: pd.DataFrame) -> pd.DataFrame:
     bands = pd.cut(df["age"], bins=AGE_EDGES, labels=AGE_LABELS, right=False)
-    return rate_table(df, bands.rename("age_band"))
+    return rate_table(df, pd.Series(bands, name="age_band"))
 
 
 def by_purchase_value(df: pd.DataFrame, q: int = 8) -> pd.DataFrame:
     """Equal-sized (quantile) purchase-value bands so every band has many orders."""
-    bands = pd.qcut(df["purchase_value"], q=q, duplicates="drop")
+    bands = pd.Series(pd.qcut(df["purchase_value"], q=q, duplicates="drop"))
     cats = bands.cat.categories
     labels = [f"{iv.left:,.0f}–{iv.right:,.0f}" for iv in cats]
     if len(set(labels)) < len(labels):
         labels = [f"{iv.left:,.2f}–{iv.right:,.2f}" for iv in cats]
     bands = bands.cat.rename_categories(labels)
-    return rate_table(df, bands.rename("value_band"))
+    return rate_table(df, pd.Series(bands, name="value_band"))
 
 
 def by_signup_gap(df: pd.DataFrame) -> pd.DataFrame:
     """Time between signup and purchase."""
     bands = pd.cut(df["gap_seconds"], bins=GAP_EDGES, labels=GAP_LABELS)
-    return rate_table(df, bands.rename("gap_band"))
+    return rate_table(df, pd.Series(bands, name="gap_band"))
 
 
 def by_hour(df: pd.DataFrame) -> pd.DataFrame:
-    out = rate_table(df, df["purchase_hour"].rename("hour"))
+    out = rate_table(df, cast(pd.Series, df["purchase_hour"]).rename("hour"))
     out["group"] = out["group"].str.zfill(2)
     return out
 
 
 def by_month(df: pd.DataFrame) -> pd.DataFrame:
-    return rate_table(df, df["purchase_month"].rename("month"))
+    return rate_table(df, cast(pd.Series, df["purchase_month"]).rename("month"))
 
 
 def by_device_sharing(df: pd.DataFrame) -> pd.DataFrame:
     """Fraud rate by how many different users share the order's device (whole dataset)."""
     users_per_device = df.groupby("device_id")["user_id"].transform("nunique")
     bands = pd.cut(users_per_device, bins=DEVICE_EDGES, labels=DEVICE_LABELS)
-    return rate_table(df, bands.rename("users_on_device"))
+    return rate_table(df, pd.Series(bands, name="users_on_device"))
 
 
 # ---- merged-file only ------------------------------------------------------
 def by_country(df: pd.DataFrame, top: int = 15, min_orders: int = MIN_ORDERS) -> pd.DataFrame:
     """Top countries by order count, plus one row for orders with no country."""
-    country = df["country"].fillna(UNKNOWN_COUNTRY).rename("country")
+    country = pd.Series(cast(pd.Series, df["country"]).fillna(UNKNOWN_COUNTRY), name="country")
     t = rate_table(df, country)
-    unknown = t[t["group"] == UNKNOWN_COUNTRY]
-    known = t[t["group"] != UNKNOWN_COUNTRY]
-    known = known[known["orders"] >= min_orders].nlargest(top, "orders")
-    return pd.concat([known, unknown], ignore_index=True)
+    unknown = cast(pd.DataFrame, t.loc[t["group"] == UNKNOWN_COUNTRY])
+    known = cast(pd.DataFrame, t.loc[t["group"] != UNKNOWN_COUNTRY])
+    known = cast(pd.DataFrame, known.loc[known["orders"] >= min_orders]).nlargest(top, "orders")
+    return cast(pd.DataFrame, pd.concat([known, unknown], ignore_index=True))
 
 
 def _yes_no(series: pd.Series) -> pd.Series:
@@ -171,13 +174,16 @@ def _yes_no(series: pd.Series) -> pd.Series:
 
 def by_flag(df: pd.DataFrame, column: str) -> pd.DataFrame:
     """Fraud rate by a true/false IP flag (proxy, hosting); 'unknown' = no lookup result."""
-    return rate_table(df, _yes_no(df[column]))
+    return rate_table(df, _yes_no(cast(pd.Series, df[column])))
 
 
 def by_cpi(df: pd.DataFrame) -> pd.DataFrame:
     """Fraud rate by CPI band. Higher CPI score = cleaner country."""
-    score = pd.to_numeric(df["cpi_score"], errors="coerce")
-    bands = pd.cut(score, bins=CPI_EDGES, labels=CPI_LABELS, right=False).astype(object)
-    bands = bands.where(score.notna(), CPI_MISSING)
+    score = cast(pd.Series, pd.to_numeric(df["cpi_score"], errors="coerce"))
+    bands = cast(
+        pd.Series,
+        pd.cut(score, bins=CPI_EDGES, labels=CPI_LABELS, right=False),
+    ).astype(object)
+    bands = cast(pd.Series, bands.where(score.notna(), CPI_MISSING))
     cats = pd.Categorical(bands, categories=CPI_LABELS + [CPI_MISSING])
     return rate_table(df, pd.Series(cats, index=df.index, name="cpi_band"))

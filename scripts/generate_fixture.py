@@ -40,5 +40,5 @@ with open(dest, "w", newline="") as f:
     w.writeheader()
     w.writerows(rows)
 
-fraud_n = sum(r["class"] for r in rows)
+fraud_n = sum(int(r["class"]) for r in rows)
 print(f"Written {len(rows)} rows | fraud: {fraud_n} ({100 * fraud_n / len(rows):.1f}%)")

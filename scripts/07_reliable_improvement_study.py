@@ -17,6 +17,7 @@ from __future__ import annotations
 import logging
 import sys
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -155,7 +156,7 @@ def _expanding_distinct_users_subnet16(
     order: np.ndarray,
 ) -> np.ndarray:
     """Point-in-time distinct users on the /16 IP prefix (ip_int // 65536)."""
-    ip_num = pd.to_numeric(ip_int, errors="coerce")
+    ip_num = cast(pd.Series, pd.to_numeric(cast(pd.Series, ip_int), errors="coerce"))
     subnet = np.where(ip_num.notna(), (ip_num.fillna(0).astype(np.int64) // 65536).astype(str), "MISSING")
     keys = subnet[order]
     users = user_id.to_numpy()[order]
@@ -177,13 +178,15 @@ def build_candidate_behavioral_features(merged: pd.DataFrame) -> pd.DataFrame:
     dev_keys = merged["device_id"].astype(str).to_numpy()
     dev_counts, dev_gap, dev_first = _rolling_prior_stats(ts_sec, dev_keys, order, windows=(3600, 86400))
 
-    ip_series = pd.to_numeric(merged["ip_int"], errors="coerce")
+    ip_series = cast(pd.Series, pd.to_numeric(cast(pd.Series, merged["ip_int"]), errors="coerce"))
     ip_keys = np.where(ip_series.notna(), ip_series.fillna(-1).astype(np.int64).astype(str), "MISSING")
     ip_counts, ip_gap, _ = _rolling_prior_stats(ts_sec, ip_keys, order, windows=(3600,))
     ip_gap[ip_keys == "MISSING"] = np.nan
     ip_counts[3600][ip_keys == "MISSING"] = 0
 
-    persona_keys = (merged["age"].astype(str) + "|" + merged["sex"].astype(str)).to_numpy()
+    persona_keys = (
+        merged["age"].astype(str).str.cat(merged["sex"].astype(str), sep="|").to_numpy()
+    )
     same_persona = _previous_group_match(persona_keys, dev_keys, order, equal=True)
     dev_ip_changed = _previous_group_match(ip_keys, dev_keys, order, equal=False)
 
@@ -198,7 +201,7 @@ def build_candidate_behavioral_features(merged: pd.DataFrame) -> pd.DataFrame:
             "same_persona_prev_device": same_persona,
             "device_ip_changed": dev_ip_changed,
             "users_per_ip_subnet16": _expanding_distinct_users_subnet16(
-                merged["ip_int"], merged["user_id"], order
+                cast(pd.Series, merged["ip_int"]), cast(pd.Series, merged["user_id"]), order
             ),
             "signup_hour_of_day": signup.dt.hour.to_numpy(),
         },
