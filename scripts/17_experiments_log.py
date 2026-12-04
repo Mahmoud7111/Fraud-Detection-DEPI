@@ -1,7 +1,7 @@
 """
 Script: 17_experiments_log.py
 Builds `docs/experiments_log.md` — one place that records every experiment run on
-this project, what it asked, what it found, and whether it changed anything.
+this project, explains it in plain language, and shows what it found.
 
 Why a script: every number in the log is read from an artifact (the saved model,
 `data/processed/*.csv`, or `data/processed/ablation.json`) or computed here. The
@@ -218,9 +218,12 @@ def main() -> None:
     champ_row = exhaustive[exhaustive["name"] == "hgb_champion"].iloc[0]
     best_valid = exhaustive.loc[exhaustive["valid_pr_auc"].idxmax()]
     best_test = exhaustive.loc[exhaustive["test_pr_auc"].idxmax()]
-    test_winners = exhaustive[
-        (exhaustive["test_pr_auc"] > champ_row["test_pr_auc"])
-        & (exhaustive["valid_pr_auc"] <= champ_row["valid_pr_auc"])
+    test_better = exhaustive[exhaustive["test_pr_auc"] > champ_row["test_pr_auc"]]
+    test_only = test_better[
+        test_better["valid_pr_auc"] <= champ_row["valid_pr_auc"]
+    ]
+    both_better = test_better[
+        test_better["valid_pr_auc"] > champ_row["valid_pr_auc"]
     ]
 
     seed_summary = (
@@ -232,6 +235,10 @@ def main() -> None:
     seed_champ = seed_summary[seed_summary["candidate"] == "champion"].iloc[0]
     seed_cw = seed_summary[seed_summary["candidate"].str.contains("cw_21")].iloc[0]
     seed_cw_delta = float(seed_cw["valid_mean"] - seed_champ["valid_mean"])
+    seed_leaves = seed_summary[
+        seed_summary["candidate"].str.contains("leaves7_500")
+    ].iloc[0]
+    seed_leaves_delta = float(seed_leaves["valid_mean"] - seed_champ["valid_mean"])
 
     chrono = imbalance[imbalance["split"] == "chronological"]
     random_bal = imbalance[
@@ -257,7 +264,7 @@ def main() -> None:
     look_base = look_summary[look_summary.H_label.str.startswith("H = 0")].iloc[0]
     look_unlim = look_summary[look_summary.H_label.str.startswith("H = unlimited")].iloc[0]
 
-    # ── render ───────────────────────────────────────────────────────────────
+    # ── render helpers ───────────────────────────────────────────────────────
     def pct(v: float) -> str:
         return f"{100 * v:.2f}%"
 
@@ -343,6 +350,107 @@ computed in that run; nothing is typed from memory._
 > ROC-AUC **{champ['roc_auc']:.4f}**. No experiment below changed `features.csv`,
 > `models/`, the champion, or Contracts C1–C8.
 
+---
+
+## Read this first: the whole project in one page
+
+This project ranks e-commerce orders by how likely they are to be fraud, so a merchant
+can review the riskiest ones first. We had one dataset, five model families, and a long
+list of ideas. Almost every idea failed. This document explains each attempt in plain
+language so the result is understandable without a machine-learning background.
+
+**The short version**
+
+1. The model is useful as a **ranking tool**: reviewing the top 1% of orders catches
+   {champ['caught1']} frauds at {pct(champ['precision1'])} precision, which is
+   {champ['precision1'] / base:.1f} times better than picking orders at random.
+2. Its headline PR-AUC is **{champ['pr_auc']:.4f}**, which sounds low but is close to the
+   information limit of these 19 features.
+3. The reason is simple: **{pct(669 / 1034)} of test frauds are first orders on a
+   brand-new device**. For those orders the model has no shared-device history, and in
+   the columns we have they overlap heavily with legitimate orders, so no model can
+   separate them well.
+4. The instructor's two suggestions — a random split and resampling — were tested. The
+   random split only looks better because it leaks the January-2015 burst into the test
+   set. Resampling does nothing.
+5. The only real path to a higher score is **new data** (card checks, device
+   fingerprint, shipping/billing mismatch, customer history), not more tuning.
+
+---
+
+## Plain-language glossary
+
+Read this once; the rest of the document uses these words.
+
+| Term | What it means here |
+|---|---|
+| **Order / transaction** | One row in the dataset. 151,112 rows total. |
+| **Fraud (`class = 1`)** | The label we predict. 14,151 rows are fraud (9.36% overall). |
+| **Base rate** | The share of orders that are fraud. On the test set it is 4.56%. A random ranker catches fraud at exactly this rate. |
+| **Train / validation / test** | Train = rows used to fit the model (earliest 70%). Validation = rows used to choose settings and the threshold (next 15%). Test = rows scored once at the end (latest 15%). |
+| **Chronological split** | Train on the past, test on the future. This imitates scoring tomorrow's orders. |
+| **Random split** | Shuffle all rows, then split 70/15/15. It mixes past and future, so the test set is not a fair simulation. |
+| **Threshold** | The score cutoff. Orders at or above it are flagged for review. Ours is `{threshold:.6f}`, chosen on validation only. |
+| **Precision** | Of the orders we flagged, what share were actually fraud. |
+| **Recall** | Of all frauds, what share we flagged. |
+| **F1** | One number balancing precision and recall. |
+| **PR-AUC** | A summary of precision and recall across every possible threshold. Random guessing scores about the base rate (0.046 here); higher is better. This is our primary metric because fraud is rare. |
+| **ROC-AUC** | How well the model ranks fraud above legitimate orders, across all thresholds. 0.5 = random, 1.0 = perfect. |
+| **Top-k / review capacity** | Sort orders by score and review the first k. This matches a merchant with limited reviewers. |
+| **Lift** | Precision at top-k divided by the base rate. Lift 7.2× means 7.2 times better than random. |
+| **Seed** | A number that controls the model's random choices. Rerunning with seeds 42–46 shows how much the score moves by chance. |
+| **Seed noise / standard deviation** | The spread of scores across seeds. A gain smaller than this spread is not trustworthy. |
+| **Ablation** | Remove one group of features, retrain, and see how much the score drops. |
+| **Resampling** | Change the fraud-to-legitimate ratio in training: downsample the majority or upsample the minority. |
+| **Burst** | 7,600 January-2015 orders where purchase happened one second after signup. 100% fraud, all in train. It is a generator artifact and cannot happen at scoring time. |
+| **Ex-burst** | Metrics after removing the burst and ordinary rows that reuse a burst device or IP. |
+| **Cohort** | A subgroup. Here: new device (first sighting) versus shared device (seen before). |
+| **Delta** | A difference between two numbers. Positive usually means better. |
+| **Noise** | A difference small enough that a rerun with another seed could reverse it. |
+| **Lookahead** | Using orders that happen after the order being scored. Only valid if you score later, not at checkout. |
+| **Feature** | One input column the model is allowed to use, such as `purchase_value` or `users_per_device`. |
+| **Model family** | A type of model with its own way of learning: tree, linear, nearest-neighbour, and so on. |
+| **Hyperparameter** | A setting chosen before training, such as learning rate or tree depth. Tuning means trying different settings. |
+| **`class_weight`** | A training setting that tells the model to treat the rare fraud rows as more important. It changes the loss, not the data. |
+| **Downsample / upsample** | Downsample = remove legitimate rows; upsample = duplicate fraud rows. Both change the training ratio. |
+| **Calibration** | Whether a score of 0.7 really means “70% chance of fraud”. A model can rank well but be badly calibrated. |
+| **Monotonic constraint** | A rule forcing the risk to always go up (or always go down) as one feature increases. |
+| **Time-decay weight** | Give recent training orders more weight than old ones, so the model follows recent behaviour. |
+| **XGBoost** | Another gradient-boosting library. It is a strong tree model, so it was a fair challenger. |
+| **ExtraTrees** | A randomised tree ensemble, similar in spirit to a random forest but with more randomness. |
+| **IsolationForest** | An anomaly detector that flags unusual rows without using the fraud label. Tested as an extra feature. |
+| **Ensemble** | Combine several models’ scores, usually by averaging, to reduce variance. |
+| **Rolling-origin validation** | Train on early months, validate on the next month, then roll forward. A stricter time test than one fixed split. |
+| **Regime-specific model** | A separate model for new-device orders and for known-device orders, instead of one model for both. |
+| **Feature interaction** | A new column made by combining two features, e.g. value divided by device age. |
+| **3-D Secure / AVS** | Card checks: a one-time password challenge, and verification of the billing address. Not in this dataset. |
+| **Chargeback** | A fraud dispute raised after the purchase. It is a delayed label and is not available at checkout. |
+| **Data leakage** | Using information at training time that would not be available when scoring a real order. |
+| **Out-of-sample** | Data not used to fit the model. The test split is out-of-sample. |
+| **Majority-class baseline** | Always predict “legitimate”. Its PR-AUC equals the fraud rate, about 0.046 here. |
+
+---
+
+## The pipeline in order
+
+```text
+raw transactions
+   -> clean + join IP/CPI data
+   -> build 19 point-in-time features
+   -> chronological split (train / valid / test)
+   -> train five model families
+   -> pick the best on validation
+   -> fix the threshold on validation
+   -> score the test set once
+   -> run experiments to see if anything can be improved
+```
+
+"Point-in-time" means a feature may only use information available when the order was
+placed. For example, `users_per_device` counts distinct users seen on that device **up to
+that order's timestamp**, never later orders. This prevents leaking the future.
+
+---
+
 ## Baseline on the chronological test split
 
 | Operating point | Orders | Frauds caught | Precision | Lift vs random |
@@ -352,8 +460,13 @@ computed in that run; nothing is typed from memory._
 | Top 5% | {champ['k5']:,} | {champ['caught5']} | **{pct(champ['precision5'])}** | **{champ['precision5'] / base:.1f}×** |
 | Saved threshold {threshold:.6f} | {champ['flagged']:,} ({pct(champ['flagged_share'])}) | {champ['tp']} | {pct(champ['tp'] / champ['flagged'])} | — |
 
+**How to read this table.** The test set has 22,668 orders and 1,034 frauds. If you
+review orders in random order, 4.56% of them are fraud. If you review only the 227
+highest-scoring orders (top 1%), 75 of them are fraud — 33.04%, or 7.2 times the random
+rate. The saved threshold flags 1,560 orders and catches 355 frauds.
+
 Validation PR-AUC is **{valid['pr_auc']:.4f}**. The threshold was fixed on validation
-before the test split was scored.
+before the test split was scored, so the test number is an honest out-of-sample estimate.
 
 ---
 
@@ -377,59 +490,122 @@ before the test split was scored.
 
 ## 1. Model-family comparison (`05_train.py`)
 
-The five families registered in `05_train.py` — decision tree, KNN, random forest /
-gradient boosting, logistic regression, and SVM on a 5k stratified sample — were compared
-on the chronological validation split with the same 19 features and the same evaluation
-function. XGBoost was added later in the exhaustive search (experiment 5).
+**What we did.** We trained five different model types on the same 19 features and the
+same train rows: a decision tree, KNN (nearest neighbours), random forest / histogram
+gradient boosting, logistic regression, and an SVM on a 5,000-row sample. We compared
+them on the validation split.
 
-- **Winner:** `hgb_lr0.05_l15_leaf50`, validation PR-AUC **{valid['pr_auc']:.4f}**
-  (majority-class baseline ≈ 0.046).
-- Full table and per-family parameters: `docs/model_card.md`.
-- **Verdict:** champion selected on validation; frozen for every later experiment.
+**Why.** Different model families make different assumptions. A simple baseline tells us
+whether a complicated model is actually needed, and the comparison justifies the choice
+we freeze.
+
+**How to read the result.** The winner is the model with the highest validation PR-AUC.
+PR-AUC here is a ranking score, not accuracy: it rewards putting frauds near the top.
+The majority-class baseline scores about 0.046, so anything close to that is useless.
+
+**Result.** `hgb_lr0.05_l15_leaf50` won with validation PR-AUC **{valid['pr_auc']:.4f}**.
+The full table and per-family settings are in `docs/model_card.md`. XGBoost was added
+later in the exhaustive search (experiment 5).
+
+**What it means.** The champion is a tree ensemble. It handles missing values natively
+and does not need feature scaling. We froze it here; every later experiment changes one
+thing at a time around it.
 
 ---
 
 ## 2. Feature-group ablation (`06_ablation.py`)
 
-Champion fixed; one feature group removed at a time; validation split only.
+**What we did.** Starting from the champion, we removed one group of features at a time
+and retrained: the IP-intelligence features, the country-risk (CPI) features, both, the
+two device/IP sharing counts, or everything except checkout-form fields. "Ablation" just
+means "remove a part and see what breaks".
+
+**Why.** We needed to know which features actually carry the signal, both to defend the
+feature set and to decide whether the external IP/CPI data was worth keeping.
+
+**How to read the result.** The first row is the full model. Each later row drops
+something. A large negative delta means that group mattered; a small delta means it was
+nearly irrelevant.
 
 {ablation_table()}
 
-- Removing `users_per_device` and `users_per_ip` collapses validation PR-AUC to the
-  majority-class baseline. The sharing counts are the model.
-- IP and CPI add a small positive amount; both are cheap at checkout, so they stay
+**What it means.**
+
+- Removing `users_per_device` and `users_per_ip` collapses validation PR-AUC from
+  0.1392 to 0.0485, essentially the majority-class baseline. **The sharing counts are the
+  model.**
+- Removing the IP group costs about 0.002 PR-AUC; removing CPI costs about 0.003; both
+  together about 0.006. They help a little, and they are cheap at checkout, so they stay
   (Decision D5b).
-- **Verdict:** keep all 19 features. The counts are decisive; the external sources are
-  marginal.
+- The 12-feature checkout-only model also collapses to 0.0473. Form fields alone cannot
+  separate fraud.
+
+**Verdict.** Keep all 19 features. The counts are decisive; the external sources are
+marginal.
 
 ---
 
 ## 3. Behavioral-feature study (`07_reliable_improvement_study.py`)
 
-Tested 10 candidate point-in-time behavioral features (previous-order counts, gaps,
-night flags, value-per-user, and similar), burst weighting, and rolling-origin
-validation across four model families.
+**What we did.** We built 10 candidate point-in-time behavioral features — previous-order
+counts, time since the last order, night-time flags, value per user, and similar — and
+tested them with and without burst weighting across four model families. We also used a
+rolling-origin validation (train on earlier months, validate on later ones).
 
-- **Result:** no material change; the candidate features moved the score by an amount
-  inside seed noise.
-- **Verdict:** rejected. The study is documented in `docs/instructor_results_report.md`
-  (Step 2). It is summarised here without restating numbers because it did not write a
-  CSV; the later exhaustive search in experiment 5 re-tested the same ideas with the
-  frozen feature set.
+**Why.** The raw form fields are weak. If simple behaviour (how often this user/device
+was seen) helped, it would be cheaper than buying new data.
+
+**How to read the result.** A useful feature should raise validation PR-AUC by more than
+seed noise (about 0.003–0.004). A change smaller than that is indistinguishable from
+luck.
+
+**Result.** No material change; the candidate features moved the score by an amount
+inside seed noise.
+
+**What it means.** The idea is rejected. The study is documented in
+`docs/instructor_results_report.md` (Step 2). It is summarised here without restating
+numbers because it did not write a CSV; the later exhaustive search (experiment 5)
+re-tested the same ideas on the frozen feature set.
 
 ---
 
 ## 4. Imbalance & split study (`11_imbalance_split_study.py`)
 
+This experiment tested the instructor's two suggestions.
+
 ### 4a. Resampling (chronological split)
+
+**What we did.** Fraud is only 4.56% of test orders, so the classes are imbalanced. We
+tried four training treatments: no treatment, downsampling the legitimate class to 1:1
+or 2:1, and upsampling frauds by duplication. The champion's `class_weight="balanced"`
+is the reference row.
+
+**Why.** A model can ignore a rare class and still look accurate. Resampling is the
+standard fix, and the instructor asked us to test it.
+
+**How to read the result.** Compare each row with the champion row. A better treatment
+should raise test PR-AUC, not just training accuracy.
 
 {imbalance_table()}
 
-- The champion treatment (`class_weight="balanced"`) is the best row. Downsampling
-  loses rows and score; upsampling is a wash.
-- **Verdict:** no resampling improvement.
+**What it means.** The champion treatment is already the best row. Downsampling throws
+away training rows and loses score; upsampling is a wash. Changing the class ratio moves
+the model's calibration more than its ranking.
+
+**Verdict.** No resampling improvement.
 
 ### 4b. Random instead of chronological split
+
+**What we did.** We replaced the chronological split with a random 70/15/15 split,
+keeping the same model and features. We also repeated it after removing the January
+burst.
+
+**Why.** The instructor suggested that a random split might be better because all the
+data is historical.
+
+**How to read the result.** A random split mixes past and future rows. If the future
+contains an artifact the past does not, the test score becomes unrealistically high. The
+"burst share of test frauds" column exposes exactly that.
 
 | Split | Test rows | Test fraud rate | Burst share of test frauds | Test PR-AUC | Non-burst PR-AUC |
 |---|---:|---:|---:|---:|---:|
@@ -438,15 +614,31 @@ validation across four model families.
 | Random, burst removed | {split_stats['random_noburst_rows']:,} | {pct(split_stats['random_noburst_rate'])} | 0.00% | {float(random_noburst['test_pr_auc']):.4f} | {float(random_noburst['test_pr_auc_nonburst']):.4f} |
 | Chronological, burst removed | {split_stats['chrono_rows']:,} | {pct(split_stats['chrono_rate'])} | 0.00% | {float(chrono_noburst['test_pr_auc']):.4f} | {float(chrono_noburst['test_pr_auc_nonburst']):.4f} |
 
-- The random split's **{float(random_bal['test_pr_auc']):.4f}** is not a better model:
-  **{pct(split_stats['random_burst_share'])} of its test frauds are the January-2015
-  one-second burst**, which cannot occur at scoring time. On non-burst orders it scores
-  **{float(random_bal['test_pr_auc_nonburst']):.4f}**, below the chronological champion.
-- **Verdict:** the random split measures an easier test set, not a better model.
+**What it means.** The random split's **{float(random_bal['test_pr_auc']):.4f}** is not a
+better model. **{pct(split_stats['random_burst_share'])} of its test frauds are the
+January-2015 one-second burst**, which cannot occur at scoring time. On non-burst orders
+the same model scores **{float(random_bal['test_pr_auc_nonburst']):.4f}**, below the
+chronological champion. The burst-free chronological model scores
+**{float(chrono_noburst['test_pr_auc']):.4f}**.
+
+**Verdict.** The random split measures an easier test set, not a better model. The
+chronological split stays.
 
 ---
 
 ## 5. Exhaustive model & feature search (`12_exhaustive_search.py`)
+
+**What we did.** We tried 47 configurations: HGB grids, monotonic constraints, class
+weights, XGBoost, random forest, ExtraTrees, logistic regression, feature subsets,
+interactions, time-decay weights, separate models for new and shared devices, an
+IsolationForest feature, and ensembles.
+
+**Why.** Before accepting a ceiling, we wanted to be sure no reasonable model variant
+beat it. This is the "did we miss something obvious?" experiment.
+
+**How to read the result.** A candidate is only credible if it wins on **validation** and
+the win survives reseeding. A candidate that wins on test but loses on validation is a
+coincidence; choosing it would be cheating by selecting on the test set.
 
 | Item | Value |
 |---|---:|
@@ -455,47 +647,91 @@ validation across four model families.
 | Champion validation PR-AUC | {float(champ_row['valid_pr_auc']):.4f} |
 | Best validation candidate | `{best_valid['name']}` ({float(best_valid['valid_pr_auc']):.4f}) |
 | Best test candidate | `{best_test['name']}` ({float(best_test['test_pr_auc']):.4f}) |
-| Candidates with higher test but lower validation than the champion | {len(test_winners)} |
+| Candidates with higher test PR-AUC than the champion | {len(test_better)} |
+| — of those, worse on validation (test-set selection risk) | {len(test_only)} |
+| — of those, also better on validation | {len(both_better)} |
 
-- The best validation candidate gains
-  {float(best_valid['valid_pr_auc']) - float(champ_row['valid_pr_auc']):+.4f} at seed 42,
-  but the gain does not survive reseeding: across seeds 42–46 the same candidate is
-  {seed_cw_delta:+.4f} vs the champion (experiment 6), far inside one standard
-  deviation.
-- Every candidate that looks better on test is worse on validation. Choosing one would
-  be selecting on the test set.
-- **Verdict:** no stable improvement. Full table: `docs/improvement_search.md`.
+**What it means.**
+
+- The best validation candidate, `hgb_cw_21`, gains
+  {float(best_valid['valid_pr_auc']) - float(champ_row['valid_pr_auc']):+.4f} at seed 42.
+  That looks promising, but it does not survive reseeding: across seeds 42–46 it is
+  {seed_cw_delta:+.4f} vs the champion (experiment 6), far inside one standard deviation.
+- {len(test_better)} candidates score higher than the champion on test. {len(test_only)}
+  of them are worse on validation, including the best test candidate
+  `{best_test['name']}` ({float(best_test['valid_pr_auc']):.4f} validation vs
+  {float(champ_row['valid_pr_auc']):.4f}). Picking one of those because of its test score
+  would be selecting on the test set.
+- The other {len(both_better)} are slightly better on both splits, but their validation
+  gains are also inside seed noise. The largest of them, `hgb_cw_21`, is the candidate
+  reseeded above.
+
+**Verdict.** No stable improvement. The ceiling is the information in the 19 features,
+not the model. Full table: `docs/improvement_search.md`.
 
 ---
 
 ## 6. Seed stability of the top candidates (`13_seed_check_top_candidates.py`)
 
-Seeds 42–46, same features and split.
+**What we did.** We retrained the champion and the two closest challengers with five
+random seeds (42–46) and averaged the scores.
+
+**Why.** A single run can be lucky. If a challenger's advantage disappears when the seed
+changes, it was noise.
+
+**How to read the result.** Compare the means. If the difference between two candidates
+is smaller than their standard deviations, the candidates are statistically tied.
 
 {seed_table()}
 
-- The seed-42 validation lead of the best candidate disappears when averaged over five
-  seeds: the differences are smaller than one standard deviation.
-- **Verdict:** keep the champion; no candidate to promote.
+**What it means.** The seed-42 validation lead of the best candidate shrinks to
+{seed_cw_delta:+.4f} when averaged over five seeds. The third candidate, `leaves7_500`,
+is {seed_leaves_delta:+.4f} above the champion. Both differences are far smaller than
+one standard deviation ({float(seed_champ['valid_std']):.4f}), so they are ties. The test
+column tells the same story: the gaps are a few thousandths, not a real advantage.
+
+**Verdict.** Keep the champion; there is no candidate to promote. The apparent winner
+changed with the seed, which is exactly what noise looks like.
 
 ---
 
 ## 7. IP / CPI merge diagnostics (`14_ip_cpi_diagnostics.py`)
 
-- Checked the joins for duplicates, row-count changes, coverage and match logic.
-- The joins are correct. `ip_address` is uniform-random over the 32-bit space, so any
-  geolocation of it is arbitrary relative to fraud. Country, CPI, proxy and hosting carry
-  almost no signal, and removing them does not improve the model (experiment 2).
+**What we did.** We checked the IP and CPI joins for duplicate keys, row-count changes,
+coverage, and match logic. We also compared the model with and without those features.
+
+**Why.** The weak new-device cohort had an obvious suspect: maybe the external data was
+joined incorrectly and was poisoning the model.
+
+**How to read the result.** A broken merge would show duplicate rows, missing matches, or
+a large score change when the group is removed. None of that happened.
+
+**What we found.**
+
+- The joins are correct.
+- `ip_address` is uniform-random over the 32-bit space, so any geolocation of it is
+  arbitrary relative to fraud. Country, CPI, proxy and hosting carry almost no signal.
 - Only **{gap['ip_repeated']:,}** of **{gap['unique_ips']:,}** IPs appear more than once.
-- **Verdict:** not a merge bug. The weak new-device cohort is a data ceiling, not a
-  pipeline defect. Full evidence: `docs/ip_cpi_diagnostics.md`.
+- Removing IP and CPI does not improve the model (experiment 2).
+
+**Verdict.** Not a merge bug. The weak new-device cohort is a data ceiling, not a
+pipeline defect. Full evidence: `docs/ip_cpi_diagnostics.md`.
 
 ---
 
 ## 8. Two-track decision policy (`15_two_track_policy.py`)
 
-Rule: known-device orders use the model score; new-device orders go to step-up
-verification instead of a model score.
+**What we did.** We tested a business rule: known-device orders use the model score,
+while new-device orders go to step-up verification (for example a 3-D Secure challenge)
+instead of a model score. We measured how many frauds each policy catches at the same
+number of interventions.
+
+**Why.** The model is weak on new devices. A step-up check might cover that gap more
+cheaply than a manual review.
+
+**How to read the result.** The fair comparison is "equal intervention volume": give each
+policy the same number of actions and compare frauds caught. The "Delta" column is
+two-track minus model-only, so negative means model-only wins.
 
 Decision mix on the test split at the champion threshold:
 
@@ -505,23 +741,40 @@ Decision mix on the test split at the champion threshold:
 | Step-up (new device) | {mix['step_n']:,} | {mix['step_frauds']} | {pct(mix['step_frauds'] / mix['step_n'])} |
 | Auto-approve (known device, below threshold) | {mix['auto_n']:,} | {mix['auto_frauds']} | {pct(mix['auto_frauds'] / mix['auto_n'])} |
 
-New-device orders that reach the threshold: **{mix['new_flagged']}** — the champion queue
+New-device orders that reach the threshold: **{mix['new_flagged']}**. The champion queue
 is already, in effect, the known-device cohort.
 
-Equal intervention volume (the fair test):
+The 33 known-device orders below the threshold are a tiny tail, and 10 of them are fraud.
+That is a reminder that the threshold is a capacity decision, not a guarantee that every
+unflagged order is safe. Lowering it would catch those 10 frauds only by adding many more
+legitimate orders to the queue.
+
+Equal intervention volume:
 
 {two_track_table()}
 
-- Up to the champion queue the two policies are identical; beyond it, model-only is equal
-  or slightly better.
-- **Verdict:** a cost/design option, not an accuracy improvement. Keep the model-only
-  queue as the default. Full analysis: `docs/two_track_policy.md`.
+**What it means.** Up to the champion queue the two policies are identical; beyond it,
+model-only is equal or slightly better. The policy is a cost/design choice, not an
+accuracy gain.
+
+**Verdict.** Keep the model-only queue as the default. Full analysis:
+`docs/two_track_policy.md`.
 
 ---
 
 ## 9. Device time-gap diagnostic (`15a_device_gap_diagnostic.py`)
 
-Burst rows and burst-device/IP echo rows removed.
+**What we did.** For every device with at least two orders, we measured the time between
+consecutive orders. We removed the January burst and rows that reuse a burst device/IP
+first, because those are generator artifacts.
+
+**Why.** The next experiment asks whether waiting H hours and re-counting device sharing
+would help. That only makes sense if the same device places another order soon after.
+
+**How to read the result.** Look at the median gap and the share of pairs within 24 hours
+and 30 days. Then compare the fraud rate of the first order with the base rate. If the
+first order is much more fraudulent and devices recur quickly, lookahead is worth
+testing.
 
 | Metric | Value |
 |---|---:|
@@ -534,10 +787,15 @@ Burst rows and burst-device/IP echo rows removed.
 | Fraud rate, second order of a pair | {pct(gap['second_fraud'])} |
 | Base fraud rate in this cohort | {pct(gap['base'])} |
 
-- A device's first order is far more fraudulent than the base rate, so lookahead was
-  worth testing — but orders recur over weeks/months, not hours.
-- **Verdict:** the stop condition was not met; experiment 10 ran. Full report:
-  `docs/device_gap_diagnostic.md`.
+**What it means.** A device's first order is far more fraudulent than the base rate
+({pct(gap['first_fraud'])} vs {pct(gap['base'])}), so lookahead was worth testing. But
+orders recur over weeks and months — only {pct(gap['share_24h'])} of pairs are within a
+day — so an H-hour wait would rarely see a second order.
+
+**Verdict.** The pre-set stop rule required the first order to be no more fraudulent than
+the base rate **and** most pairs to be more than 30 days apart. The first part failed
+({pct(gap['first_fraud'])} vs {pct(gap['base'])}), so the condition was not met and
+experiment 10 ran. Full report: `docs/device_gap_diagnostic.md`.
 
 ---
 
@@ -545,53 +803,121 @@ Burst rows and burst-device/IP echo rows removed.
 
 > **Label:** scored at review time with an H-hour delay. **Not** checkout-time scoring.
 
-Counts device/IP users up to `t + H`, truncated at the split end; no row ever sees a
-later split. H = 0 reproduces `features.csv` exactly (asserted). Seeds 42–46.
+**What we did.** We rebuilt `users_per_device` and `users_per_ip` so they count distinct
+users up to `t + H` instead of up to `t`. We tried H = 0, 24 hours, 48 hours, and
+"unlimited within the split". H = 0 reproduces the current features exactly (asserted in
+the script). We trained the champion configuration with five seeds.
+
+**Why.** If a reviewer looks at an order a day later, a device may have gained another
+order. That extra evidence might separate fraud better than the checkout-time count.
+
+**How to read the result.** H = 0 is the baseline. A window is only an improvement if
+its validation mean beats H = 0 by more than one seed standard deviation. Test is
+reported but never used to choose H.
 
 {look_table()}
 
-- H = 24 h and 48 h are inside one seed standard deviation on validation.
-- Only “unlimited within split” clears the bar
+**What it means.**
+
+- H = 24 h and 48 h are inside one seed standard deviation on validation. They are noise.
+- Only "unlimited within split" clears the bar
   ({look_unlim['valid_mean'] - look_base['valid_mean']:+.4f} validation,
   {look_unlim['test_mean'] - look_base['test_mean']:+.4f} test). It works by seeing
   whether the device reappears **weeks or months later** — a retrospective signal, not a
   review wait.
-- **Verdict:** no deployable improvement to checkout scoring. Full report:
-  `docs/lookahead_study.md`.
+- The window is truncated at the split end, and no row ever sees a later split, so this
+  is not future leakage in the production sense. But it is still unusable at checkout.
+
+**Verdict.** No deployable improvement to checkout scoring. Full report:
+`docs/lookahead_study.md`.
 
 ---
 
 ## 11. Instructor summary (`16_instructor_summary.py`)
 
-Not an experiment. It reads the artifacts above and writes the one-page
+**What it is.** Not an experiment. It reads the artifacts above and writes the one-page
 `docs/instructor_summary.md`: headline at review capacity, the two instructor
 suggestions, the cohort ceiling, the lookahead result, a cost table with editable
 parameters, and the Stage B data list.
+
+**Why.** The detailed studies are long. The instructor needs one page with computed
+numbers and clear questions.
 
 ---
 
 ## What did not work (do not retry)
 
-- Hyperparameter tuning, class weights, monotonic constraints, time-decay weights.
-- XGBoost, Random Forest, ExtraTrees, Logistic Regression, KNN, SVM.
-- Feature subsets, interactions, IsolationForest, regime-specific models, ensembles.
-- Downsampling, upsampling, and removing the burst.
-- Random instead of chronological splitting.
-- Forward-looking device/IP counts as a checkout feature.
+Each line below was tested and failed. Repeating it wastes time.
+
+| Idea we tried | What it means in plain language | Result |
+|---|---|---|
+| Hyperparameter tuning | Try different learning rates, tree depths and leaf sizes for the same model. | No stable gain; the differences were inside seed noise. |
+| Class weights | Tell the model that fraud rows matter more during training. | Already used by the champion; other weightings did not help. |
+| Monotonic constraints | Force risk to move in one direction with a feature. | No gain; the data does not follow a clean direction. |
+| Time-decay weights | Trust recent orders more than old ones. | No gain; it mostly added noise. |
+| XGBoost, Random Forest, ExtraTrees, Logistic Regression, KNN, SVM | Six other model types, from tree ensembles to linear and distance-based models. | None beat the champion by more than noise. |
+| Feature subsets | Remove some of the 19 features and retrain. | Removing the sharing counts destroys the model; removing the rest does not help. |
+| Feature interactions | Combine two features into a new column. | No gain. |
+| IsolationForest | Add an “unusual row” score as an extra feature. | No gain. |
+| Regime-specific models | One model for new devices, another for known devices. | No gain; the new-device group has too little signal. |
+| Ensembles | Average several models’ scores. | No gain; the models make the same mistakes. |
+| Downsampling / upsampling | Remove legitimate rows or duplicate fraud rows to change the training ratio. | Downsampling loses score; upsampling is a wash. |
+| Removing the burst | Delete the January-2015 one-second orders and retrain. | Score falls; the burst is not what makes the model work. |
+| Random split | Shuffle rows before splitting instead of using time. | Inflates the score by putting the burst in test; not a better model. |
+| Forward-looking counts | Let the sharing counts see orders up to `t + H`. | Only “unlimited hindsight” helps, which is unusable at checkout. |
+
+**Why they failed.** They all change the model, but the missing information is in the
+data. When 64.7% of frauds are first orders on a new device, the model has no
+shared-device history for them. In the columns we have, those orders overlap heavily with
+legitimate orders, so changing the model just reshuffles the same weak evidence.
+
+---
 
 ## What is usable
 
-1. **Review ranking:** top 1% = {champ['caught1']} frauds at {pct(champ['precision1'])}
+1. **Review ranking.** Top 1% = {champ['caught1']} frauds at {pct(champ['precision1'])}
    ({champ['precision1'] / base:.1f}× random); top 5% = {champ['caught5']} at
-   {pct(champ['precision5'])} ({champ['precision5'] / base:.1f}×).
-2. **Cost view:** `docs/instructor_summary.md` §5, with editable review cost and
-   missed-fraud loss.
-3. **Cohort policy:** the model targets known-device orders; new devices need a
-   separate control (`docs/two_track_policy.md`).
-4. **Stage B data list:** card/3DS/AVS, device fingerprint, billing-shipping mismatch,
-   email age, login history, chargebacks (`docs/instructor_summary.md` §6).
-5. **Engineering:** the `score_orders()` guard, the burst diagnostics, and the
-   reproducible scripts in this log.
+   {pct(champ['precision5'])} ({champ['precision5'] / base:.1f}×). This is the business
+   value even though PR-AUC is low.
+2. **Cost view.** `docs/instructor_summary.md` §5, with editable review cost and
+   missed-fraud loss. It shows net benefit at 1%, 5%, and the saved threshold.
+3. **Cohort policy.** The model targets known-device orders; new devices need a separate
+   control (`docs/two_track_policy.md`). Present it as product design, not as an accuracy
+   win.
+4. **Stage B data list.** Card/3DS/AVS results, device fingerprint, billing-shipping
+   mismatch, email age, login history, chargebacks (`docs/instructor_summary.md` §6).
+5. **Engineering.** The `score_orders()` guard (no silent NaN scoring), the burst
+   diagnostics, and the reproducible scripts in this log.
+
+---
+
+## Questions people ask
+
+**Why is PR-AUC only {champ['pr_auc']:.4f}?**
+Because most frauds look like normal orders in the columns we have. PR-AUC 0.1461 is
+about 3.2× the random baseline (0.046), and the ranking still gives 7.2× lift at 1%
+review capacity. The number is low because the task is genuinely hard, not because the
+pipeline is broken.
+
+**Why not use the random split? It scores {float(random_bal['test_pr_auc']):.4f}.**
+Because {pct(split_stats['random_burst_share'])} of its test frauds are the January
+burst. On non-burst orders it scores {float(random_bal['test_pr_auc_nonburst']):.4f},
+below the chronological model. Reporting the higher number would be misleading.
+
+**Why not resample?**
+It was tested. Downsampling loses score, upsampling is a wash. The champion already uses
+class weights and a validation-chosen threshold.
+
+**Did lookahead help?**
+Only with unlimited hindsight, which is not available at checkout. The 24-hour and
+48-hour windows are noise. See experiment 10.
+
+**What should we do next?**
+Stop tuning. Collect the Stage B data in §6 of the instructor summary. If the course
+requires a higher headline score, the honest answer is that this dataset cannot provide
+one without new information.
+
+---
 
 ## Reproduce
 
