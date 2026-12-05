@@ -203,7 +203,6 @@ def model_tab(snapshot_model: dict | None = None) -> None:
 
     from src.config import FEATURES_CSV, MODEL_PIPELINE, THRESHOLD_JSON
     from src.evaluation import evaluate
-    from src.modeling.pipeline import load_splits
 
     st.caption(
         "Test set only. This is the final evaluation (T5.5): do not change the model or the "
@@ -215,6 +214,11 @@ def model_tab(snapshot_model: dict | None = None) -> None:
             return
         st.info("No trained model yet. models/ and features.csv are needed for this tab.")
         return
+
+    # Training utilities import MLflow, which is intentionally absent from the
+    # slim Community Cloud runtime. Import them only when local feature data is
+    # available and the live evaluation path will actually run.
+    from src.modeling.pipeline import load_splits
 
     @st.cache_resource(show_spinner="Loading model...")
     def _pipeline():
