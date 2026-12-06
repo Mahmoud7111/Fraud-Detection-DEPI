@@ -29,8 +29,9 @@ from dashboard import analysis as an  # noqa: E402
 from dashboard import snapshot as snap  # noqa: E402
 from src.config import TRANSACTIONS_CLEAN, TRANSACTIONS_MERGED  # noqa: E402
 
-BAR_COLOR = "#1f4e79"
-LIGHT_COLOR = "#9ecae1"  # groups with fewer than MIN_ORDERS orders
+BAR_COLOR = "#0F5D52"
+LIGHT_COLOR = "#B9C9C3"  # groups with fewer than MIN_ORDERS orders
+CHART_FONT = "Instrument Sans, Segoe UI, sans-serif"
 HOVER = (
     "%{x}<br>fraud rate %{y:.2f}%"
     "<br>%{customdata[0]:,} orders, %{customdata[1]:,} frauds<extra></extra>"
@@ -127,15 +128,22 @@ def rate_chart(table, title: str, overall: float, x_title: str = ""):
         labels={"group": x_title, "fraud_rate_pct": "fraud rate (%)"},
     )
     fig.update_traces(hovertemplate=HOVER)
-    fig.update_layout(showlegend=False, margin=dict(t=60, b=40), yaxis_ticksuffix="%")
+    fig.update_layout(
+        showlegend=False,
+        margin=dict(t=60, b=40),
+        yaxis_ticksuffix="%",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family=CHART_FONT, color="#0E1B18", size=12),
+        title=dict(font=dict(family=CHART_FONT, size=14)),
+    )
     fig.add_hline(
         y=overall * 100,
         line_dash="dash",
-        line_color="grey",
-        annotation_text=f"overall {overall * 100:.2f}%",
-        annotation_position="top left",
+        line_color="#8FA39B",
     )
-    fig.update_xaxes(type="category")
+    fig.update_xaxes(type="category", showgrid=False, linecolor="#DCE2DE")
+    fig.update_yaxes(gridcolor="#E6EBE7", zeroline=False)
     return fig
 
 
@@ -149,11 +157,16 @@ def show_table(table) -> None:
 
 
 def section(table, title: str, overall: float, x_title: str = "") -> None:
-    st.plotly_chart(rate_chart(table, title, overall, x_title))
+    st.plotly_chart(
+        rate_chart(table, title, overall, x_title),
+        config={"displayModeBar": False},
+    )
     with st.expander("Table with counts"):
         show_table(table)
+    note = f"Dashed line: overall fraud rate {overall * 100:.2f}%."
     if table["low_n"].any():
-        st.caption(f"Lighter bars: fewer than {an.MIN_ORDERS} orders, read with care.")
+        note += f" Lighter bars: fewer than {an.MIN_ORDERS} orders, read with care."
+    st.caption(note)
 
 
 # --------------------------------------------------------------------------
@@ -287,6 +300,7 @@ def model_tab(snapshot_model: dict | None = None) -> None:
 def render(view: Literal["overview", "model"]) -> None:
     """Render one unified-app page without executing page content at import time."""
     if view == "model":
+        st.title("Model results")
         payload = snap.load()
         snapshot_model = payload.get("model") if payload is not None else None
         model_tab(snapshot_model or None)
