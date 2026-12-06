@@ -59,5 +59,5 @@ home_page = st.Page(
     default=True,
 )
 
-pg = st.navigation([home_page, screening_page, dashboard_page, model_page])
+pg = st.navigation([home_page, screening_page, dashboard_page, model_page], position="top")
 pg.run()
