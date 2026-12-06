@@ -201,8 +201,9 @@ and Dev E the held-out metrics for the dashboard.
 
 ## Deployment (T6.4)
 
-One Streamlit app, `app/main.py`, with three pages: **Order Screening**, **Historical Overview**,
-and **Model Results**. The historical dashboard keeps its category tabs within the overview page.
+One Streamlit app, `app/main.py`, with a **Home** landing page and three working pages:
+**Order Screening**, **Historical Overview**, and **Model Results**. The historical dashboard keeps
+its category tabs within the overview page.
 
 A deployed checkout has no `data/` directory, so three things are committed on purpose:
 
